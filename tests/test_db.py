@@ -1,0 +1,79 @@
+"""Tests for db.py: accounts, passwords, saved journeys and alerts. Each test uses its own empty database."""
+import sqlite3
+from datetime import date, timedelta
+
+import pytest
+
+
+def test_demo_accounts_are_created(temp_db):
+    assert temp_db.check_login("admin", "Admin@2026")["role"] == "admin"
+    assert temp_db.check_login("demo", "Demo@2026")["role"] == "user"
+
+
+def test_login_fails_with_wrong_password(temp_db):
+    assert temp_db.check_login("demo", "wrong-password") is None
+    assert temp_db.check_login("nobody", "Demo@2026") is None
+
+
+def test_password_is_never_stored(temp_db):
+    temp_db.create_user("sam", "Sam", "Secret123")
+    with temp_db.connect() as con:
+        row = dict(con.execute("SELECT * FROM users WHERE username = 'sam'").fetchone())
+    assert "Secret123" not in str(row.values())
+    assert len(row["password_hash"]) == 64                     # SHA-256 written as 64 hex characters
+    assert "password_hash" not in temp_db.check_login("sam", "Secret123")   # never sent to the page
+
+
+def test_same_password_gives_different_hashes(temp_db):
+    """A random salt means two users with the same password have different hashes."""
+    assert temp_db.hash_password("Secret123")[0] != temp_db.hash_password("Secret123")[0]
+
+
+def test_password_rules(temp_db):
+    assert len(temp_db.password_problems("abc")) == 2          # too short, no number
+    assert temp_db.password_problems("Strong123") == []
+
+
+def test_usernames_are_unique_ignoring_capitals(temp_db):
+    assert temp_db.username_taken("DEMO")
+    with pytest.raises(sqlite3.IntegrityError):
+        temp_db.create_user("Demo", "Someone else", "Another123")
+
+
+def journey(days_ahead, change=0.10):
+    return {"from": "London", "to": "Manchester", "date": str(date.today() + timedelta(days=days_ahead)), "time": "09:00",
+            "vehicle": "Car", "weather": "Fine", "surface": "Dry", "forecast_change": change, "worst_fatal_x": 1.0,
+            "worst_road": "M6 motorway near Stoke"}
+
+
+def test_users_only_see_and_delete_their_own_journeys(temp_db):
+    demo = temp_db.check_login("demo", "Demo@2026")["id"]
+    admin = temp_db.check_login("admin", "Admin@2026")["id"]
+    temp_db.save_journey(demo, journey(3))
+    jid = temp_db.list_journeys(demo)[0]["id"]
+    assert temp_db.list_journeys(admin) == []
+    temp_db.delete_journey(admin, jid)                         # someone else's journey: nothing happens
+    assert len(temp_db.list_journeys(demo)) == 1
+    temp_db.delete_journey(demo, jid)
+    assert temp_db.list_journeys(demo) == []
+
+
+def test_alert_only_for_busy_journeys_in_the_next_week_and_only_once(temp_db):
+    demo = temp_db.check_login("demo", "Demo@2026")["id"]
+    temp_db.save_journey(demo, journey(3, change=0.10))        # busier than usual, in 3 days: alert
+    temp_db.save_journey(demo, journey(3, change=-0.10))       # quieter than usual: no alert
+    temp_db.save_journey(demo, journey(30, change=0.10))       # a month away: no alert yet
+    assert temp_db.create_alerts_for_upcoming(demo, date.today()) == 1
+    assert temp_db.create_alerts_for_upcoming(demo, date.today()) == 0     # not repeated
+    assert len(temp_db.list_notifications(demo, unread_only=True)) == 1
+    temp_db.mark_all_read(demo)
+    assert temp_db.list_notifications(demo, unread_only=True) == []
+
+
+def test_deleting_a_user_deletes_their_saved_items(temp_db):
+    temp_db.create_user("sam", "Sam", "Secret123")
+    sam = temp_db.check_login("sam", "Secret123")["id"]
+    temp_db.save_journey(sam, journey(3))
+    temp_db.delete_user(sam)
+    assert temp_db.list_journeys(sam) == []
+    assert temp_db.get_user(sam) is None

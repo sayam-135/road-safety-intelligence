@@ -1,0 +1,32 @@
+{
+  "validation_2024": {
+    "Historical average (baseline)": {
+      "MAE": 0.1172144299174646,
+      "Poisson deviance": 0.28276263934355106,
+      "MAE on bank holidays": 0.09177745352356248
+    },
+    "Forecast model": {
+      "MAE": 0.11666744764528625,
+      "Poisson deviance": 0.2732243642187545,
+      "MAE on bank holidays": 0.08892545595542772
+    }
+  },
+  "test_2025": {
+    "Historical average (baseline)": {
+      "MAE": 0.1177266557897783,
+      "Poisson deviance": 0.2826849042997353,
+      "MAE on bank holidays": 0.08900778210116732
+    },
+    "Forecast model": {
+      "MAE": 0.11720226252290626,
+      "Poisson deviance": 0.27338507278053675,
+      "MAE on bank holidays": 0.08637563618818718
+    }
+  },
+  "improvement_poisson_deviance_2025": 0.03289822476455195,
+  "daily_total_correlation_2025": 0.6975877182058834,
+  "bank_holiday_effect": {
+    "normal_monday": 290.14724591339245,
+    "bank_holiday_monday": 217.04540995062115
+  }
+}

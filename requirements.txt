@@ -1,0 +1,12 @@
+# Versions match Google Colab, where the model was trained (Python 3.13).
+scikit-learn==1.6.1
+numpy==2.4.6
+shap==0.54.1
+pandas>=2.1
+joblib>=1.3
+streamlit>=1.40
+plotly>=5.20
+folium>=0.17
+streamlit-folium>=0.22
+reportlab>=4.0
+pytest>=8.0

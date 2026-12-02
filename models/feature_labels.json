@@ -1,0 +1,163 @@
+{
+  "names": {
+    "first_road_class": "Road class",
+    "road_type": "Road type",
+    "speed_limit": "Speed limit (mph)",
+    "junction_detail": "Junction type",
+    "junction_control": "Junction control",
+    "second_road_class": "Second road class",
+    "pedestrian_crossing": "Pedestrian crossing",
+    "urban_or_rural_area": "Urban or rural",
+    "trunk_road_flag": "Trunk road",
+    "special_conditions_at_site": "Special conditions at site",
+    "carriageway_hazards": "Carriageway hazards",
+    "light_conditions": "Lighting",
+    "weather_conditions": "Weather",
+    "road_surface_conditions": "Road surface",
+    "day_of_week": "Day of week",
+    "hour": "Hour of day",
+    "month": "Month",
+    "is_weekend": "Weekend",
+    "is_bank_holiday": "Bank holiday",
+    "is_christmas_day": "Christmas Day",
+    "veh_pedal_cycle": "Bicycle involved",
+    "veh_motorcycle": "Motorcycle involved",
+    "veh_car": "Car involved",
+    "veh_van": "Van involved",
+    "veh_hgv": "HGV involved",
+    "veh_bus": "Bus or coach involved",
+    "veh_escooter": "E-scooter involved",
+    "young_driver": "Driver under 25",
+    "older_driver": "Driver 70 or over",
+    "single_vehicle": "Single-vehicle collision",
+    "pedestrian_involved": "Pedestrian involved",
+    "number_of_vehicles": "Number of vehicles"
+  },
+  "codes": {
+    "first_road_class": {
+      "1": "Motorway",
+      "2": "A(M)",
+      "3": "A road",
+      "4": "B road",
+      "5": "C road",
+      "6": "Unclassified"
+    },
+    "second_road_class": {
+      "1": "Motorway",
+      "2": "A(M)",
+      "3": "A road",
+      "4": "B road",
+      "5": "C road",
+      "6": "Unclassified",
+      "9": "Unknown"
+    },
+    "road_type": {
+      "1": "Roundabout",
+      "2": "One-way street",
+      "3": "Dual carriageway",
+      "6": "Single carriageway",
+      "7": "Slip road",
+      "9": "Unknown",
+      "12": "One-way street or slip road"
+    },
+    "urban_or_rural_area": {
+      "1": "Urban",
+      "2": "Rural",
+      "3": "Unallocated"
+    },
+    "light_conditions": {
+      "1": "Daylight",
+      "4": "Dark, lights lit",
+      "5": "Dark, lights unlit",
+      "6": "Dark, no lighting",
+      "7": "Dark, lighting unknown"
+    },
+    "weather_conditions": {
+      "1": "Fine",
+      "2": "Rain",
+      "3": "Snow",
+      "4": "Fine, high winds",
+      "5": "Rain, high winds",
+      "6": "Snow, high winds",
+      "7": "Fog or mist",
+      "8": "Other",
+      "9": "Unknown"
+    },
+    "road_surface_conditions": {
+      "1": "Dry",
+      "2": "Wet or damp",
+      "3": "Snow",
+      "4": "Frost or ice",
+      "5": "Flood over 3 cm",
+      "6": "Oil or diesel",
+      "7": "Mud",
+      "9": "Unknown"
+    },
+    "day_of_week": {
+      "1": "Sunday",
+      "2": "Monday",
+      "3": "Tuesday",
+      "4": "Wednesday",
+      "5": "Thursday",
+      "6": "Friday",
+      "7": "Saturday"
+    },
+    "junction_detail": {
+      "0": "Not at a junction",
+      "13": "T or staggered junction",
+      "16": "Crossroads",
+      "17": "Junction with more than four roads",
+      "18": "Private drive or entrance",
+      "19": "Other junction",
+      "99": "Unknown"
+    },
+    "junction_control": {
+      "1": "Controlled by an authorised person",
+      "2": "Traffic lights",
+      "3": "Stop sign",
+      "4": "Give way or no control",
+      "9": "Unknown"
+    },
+    "pedestrian_crossing": {
+      "0": "No crossing within 50 m",
+      "11": "School crossing patrol",
+      "12": "Crossing controlled by another authorised person",
+      "13": "Zebra crossing",
+      "14": "Pelican, puffin or toucan crossing",
+      "15": "Pedestrian phase at traffic lights",
+      "16": "Footbridge or subway",
+      "17": "Central island (refuge) only",
+      "99": "Unknown"
+    },
+    "special_conditions_at_site": {
+      "0": "None",
+      "1": "Traffic lights not working",
+      "2": "Traffic lights partly faulty",
+      "3": "Road sign or marking faulty or hidden",
+      "4": "Roadworks",
+      "5": "Damaged road surface",
+      "6": "Oil or diesel",
+      "7": "Mud",
+      "9": "Unknown"
+    },
+    "carriageway_hazards": {
+      "0": "None",
+      "11": "Faulty traffic lights",
+      "12": "Road sign or marking faulty or hidden",
+      "13": "Roadworks",
+      "14": "Oil or diesel",
+      "15": "Mud",
+      "16": "Load fallen from a vehicle",
+      "17": "Other object in the road",
+      "18": "An earlier collision",
+      "19": "Pedestrian in the road (not injured)",
+      "20": "Animal in the road",
+      "21": "Poor or damaged road surface",
+      "99": "Unknown"
+    },
+    "trunk_road_flag": {
+      "1": "yes (a major national route)",
+      "2": "no"
+    }
+  }
+}

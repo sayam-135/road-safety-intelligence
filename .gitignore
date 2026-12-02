@@ -1,0 +1,15 @@
+# Python environment and caches (rebuilt from requirements.txt)
+.venv/
+__pycache__/
+*.pyc
+
+# Raw and processed data stay in Google Drive (too big for GitHub, and the website doesn't need them)
+data/
+*.csv
+*.parquet
+
+# The website database (user accounts and saved items)
+app.db
+
+# Test cache
+.pytest_cache/
