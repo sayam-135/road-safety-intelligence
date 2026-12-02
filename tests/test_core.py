@@ -68,7 +68,7 @@ def test_dangerous_scenario_scores_higher_than_ordinary_one(bundle, presets, sce
 
 def test_holidays_have_everyday_names():
     assert core.day_name(date(2026, 12, 25)) == "Christmas Day (bank holiday)"
-    assert core.day_name(date(2026, 12, 28)) == "Boxing Day bank holiday (moved from the weekend)"
+    assert core.day_name(date(2026, 12, 28)) == "Boxing Day bank holiday"
     assert core.day_name(date(2026, 8, 31)) == "Summer bank holiday"
     assert core.day_name(date(2026, 3, 10)) == "Tuesday"
 

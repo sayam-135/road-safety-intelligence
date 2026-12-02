@@ -46,14 +46,14 @@ def day_name(day: date) -> str:
     """Everyday description of a date, e.g. 'Christmas Day (bank holiday)' or 'Saturday'."""
     name = BANK_HOLIDAY_NAMES.get(day)
     if name and name.endswith("(substitute)"):
-        return name.replace(" (substitute)", " bank holiday (moved from the weekend)")
+        return name.replace(" (substitute)", " bank holiday")
     if name:
         return name if "bank holiday" in name else f"{name} (bank holiday)"
     weekday = day.strftime("%A")
     if (day.month, day.day) == (12, 25):
         return f"Christmas Day ({weekday})"           # e.g. 2027, when the day off moves to the Monday
     if (day.month, day.day) == (12, 26):
-        return f"Boxing Day ({weekday}; the bank holiday moves to a weekday)"
+        return f"Boxing Day ({weekday})"
     return weekday
 
 
