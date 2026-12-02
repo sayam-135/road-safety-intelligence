@@ -59,7 +59,7 @@ st.write("Enter a trip in Great Britain to see how many collisions are expected 
 user = auth.current_user()
 st.session_state.setdefault("j_from", (user or {}).get("home_town") or "London")
 st.session_state.setdefault("j_to", "Manchester")
-st.session_state.setdefault("j_date", date(2026, 12, 26))
+st.session_state.setdefault("j_date", core.next_bank_holiday(date.today()))   # shows the holiday effect
 st.session_state.setdefault("j_time", time(12, 0))
 st.session_state.setdefault("j_vehicle", (user or {}).get("default_vehicle") or "Car")
 st.session_state.setdefault("j_weather", "Fine")
@@ -121,8 +121,8 @@ secs, route, when = trip["sections"], trip["route"], trip["when"]
 known = [s for s in secs if s["expected"] is not None]
 change = sum(s["expected"] for s in known) / max(sum(s["normal"] for s in known), 1e-9) - 1 if known else 0
 d = when.date()
-day_note = ("Christmas Day" if (d.month, d.day) == (12, 25) else "Bank holiday" if d in core.BANK_HOLIDAYS
-            else when.strftime("%A"))
+day_note = core.day_name(d)
+counted = d in core.BANK_HOLIDAYS or (d.month, d.day) == (12, 25)     # what the forecast model knows about
 
 # ---------- plain-language helpers ----------
 TRAFFIC_WORDS = {"Lower than usual": ("Fewer crashes than usual", "green"), "Typical": ("Usual number of crashes", "orange"),
@@ -199,7 +199,12 @@ m[0].metric("Distance", f"{route['distance_km']:.0f} km")
 m[1].metric("Driving time", f"{int(route['duration_h'])} h {int(route['duration_h'] % 1 * 60):02d} min")
 m[2].metric("Crashes expected", traffic_value, help="Compared with a normal Tuesday at the same times of day. "
             "Based on 2021–2023 collision counts in the areas the route passes through.")
-m[3].metric("Day", day_note)
+m[3].metric("Day", when.strftime("%A"))
+if counted:
+    st.info(f"**{day_note}.** The forecast takes bank holidays and Christmas Day into account, because fewer people "
+            "drive to work on these days.", icon=":material/celebration:")
+elif day_note != when.strftime("%A"):
+    st.info(f"**{day_note}.** The forecast treats it as a normal {when:%A}.", icon=":material/event:")
 st.markdown(f"Leaving **{when:%H:%M} on {when:%A %d %B %Y}**, the forecast is {traffic_text}.")
 if user:
     if st.button("Save this journey", icon=":material/bookmark_add:"):

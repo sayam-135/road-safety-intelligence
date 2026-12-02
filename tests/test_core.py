@@ -64,3 +64,15 @@ def test_dangerous_scenario_scores_higher_than_ordinary_one(bundle, presets, sce
     dangerous = core.predict(bundle, core.build_row(risky, presets, bundle))
     assert dangerous["proba"][2] > ordinary["proba"][2]
     assert dangerous["ksi"] > ordinary["ksi"]
+
+
+def test_holidays_have_everyday_names():
+    assert core.day_name(date(2026, 12, 25)) == "Christmas Day (bank holiday)"
+    assert core.day_name(date(2026, 12, 28)) == "Boxing Day bank holiday (moved from the weekend)"
+    assert core.day_name(date(2026, 8, 31)) == "Summer bank holiday"
+    assert core.day_name(date(2026, 3, 10)) == "Tuesday"
+
+
+def test_next_bank_holiday():
+    assert core.next_bank_holiday(date(2026, 12, 2)) == date(2026, 12, 25)
+    assert core.next_bank_holiday(date(2026, 12, 26)) == date(2026, 12, 28)

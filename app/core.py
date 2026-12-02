@@ -14,15 +14,52 @@ MODELS = ROOT / "models"
 APP_DATA = ROOT / "app_data"
 
 # England and Wales bank holidays (gov.uk/bank-holidays), including future years for scenarios.
-BANK_HOLIDAYS = {date.fromisoformat(d) for d in """
-2021-01-01 2021-04-02 2021-04-05 2021-05-03 2021-05-31 2021-08-30 2021-12-27 2021-12-28
-2022-01-03 2022-04-15 2022-04-18 2022-05-02 2022-06-02 2022-06-03 2022-08-29 2022-09-19 2022-12-26 2022-12-27
-2023-01-02 2023-04-07 2023-04-10 2023-05-01 2023-05-08 2023-05-29 2023-08-28 2023-12-25 2023-12-26
-2024-01-01 2024-03-29 2024-04-01 2024-05-06 2024-05-27 2024-08-26 2024-12-25 2024-12-26
-2025-01-01 2025-04-18 2025-04-21 2025-05-05 2025-05-26 2025-08-25 2025-12-25 2025-12-26
-2026-01-01 2026-04-03 2026-04-06 2026-05-04 2026-05-25 2026-08-31 2026-12-25 2026-12-28
-2027-01-01 2027-03-26 2027-03-29 2027-05-03 2027-05-31 2027-08-30 2027-12-27 2027-12-28
-""".split()}
+# "(substitute)" means the holiday fell on a weekend, so the day off moved to the next weekday.
+BANK_HOLIDAY_NAMES = {date.fromisoformat(d): name for d, name in [
+    ("2021-01-01", "New Year's Day"), ("2021-04-02", "Good Friday"), ("2021-04-05", "Easter Monday"),
+    ("2021-05-03", "Early May bank holiday"), ("2021-05-31", "Spring bank holiday"), ("2021-08-30", "Summer bank holiday"),
+    ("2021-12-27", "Christmas Day (substitute)"), ("2021-12-28", "Boxing Day (substitute)"),
+    ("2022-01-03", "New Year's Day (substitute)"), ("2022-04-15", "Good Friday"), ("2022-04-18", "Easter Monday"),
+    ("2022-05-02", "Early May bank holiday"), ("2022-06-02", "Spring bank holiday"), ("2022-06-03", "Platinum Jubilee bank holiday"),
+    ("2022-08-29", "Summer bank holiday"), ("2022-09-19", "State Funeral of Queen Elizabeth II"),
+    ("2022-12-26", "Boxing Day"), ("2022-12-27", "Christmas Day (substitute)"),
+    ("2023-01-02", "New Year's Day (substitute)"), ("2023-04-07", "Good Friday"), ("2023-04-10", "Easter Monday"),
+    ("2023-05-01", "Early May bank holiday"), ("2023-05-08", "Coronation of King Charles III"), ("2023-05-29", "Spring bank holiday"),
+    ("2023-08-28", "Summer bank holiday"), ("2023-12-25", "Christmas Day"), ("2023-12-26", "Boxing Day"),
+    ("2024-01-01", "New Year's Day"), ("2024-03-29", "Good Friday"), ("2024-04-01", "Easter Monday"),
+    ("2024-05-06", "Early May bank holiday"), ("2024-05-27", "Spring bank holiday"), ("2024-08-26", "Summer bank holiday"),
+    ("2024-12-25", "Christmas Day"), ("2024-12-26", "Boxing Day"),
+    ("2025-01-01", "New Year's Day"), ("2025-04-18", "Good Friday"), ("2025-04-21", "Easter Monday"),
+    ("2025-05-05", "Early May bank holiday"), ("2025-05-26", "Spring bank holiday"), ("2025-08-25", "Summer bank holiday"),
+    ("2025-12-25", "Christmas Day"), ("2025-12-26", "Boxing Day"),
+    ("2026-01-01", "New Year's Day"), ("2026-04-03", "Good Friday"), ("2026-04-06", "Easter Monday"),
+    ("2026-05-04", "Early May bank holiday"), ("2026-05-25", "Spring bank holiday"), ("2026-08-31", "Summer bank holiday"),
+    ("2026-12-25", "Christmas Day"), ("2026-12-28", "Boxing Day (substitute)"),
+    ("2027-01-01", "New Year's Day"), ("2027-03-26", "Good Friday"), ("2027-03-29", "Easter Monday"),
+    ("2027-05-03", "Early May bank holiday"), ("2027-05-31", "Spring bank holiday"), ("2027-08-30", "Summer bank holiday"),
+    ("2027-12-27", "Christmas Day (substitute)"), ("2027-12-28", "Boxing Day (substitute)"),
+]}
+BANK_HOLIDAYS = set(BANK_HOLIDAY_NAMES)
+
+
+def day_name(day: date) -> str:
+    """Everyday description of a date, e.g. 'Christmas Day (bank holiday)' or 'Saturday'."""
+    name = BANK_HOLIDAY_NAMES.get(day)
+    if name and name.endswith("(substitute)"):
+        return name.replace(" (substitute)", " bank holiday (moved from the weekend)")
+    if name:
+        return name if "bank holiday" in name else f"{name} (bank holiday)"
+    weekday = day.strftime("%A")
+    if (day.month, day.day) == (12, 25):
+        return f"Christmas Day ({weekday})"           # e.g. 2027, when the day off moves to the Monday
+    if (day.month, day.day) == (12, 26):
+        return f"Boxing Day ({weekday}; the bank holiday moves to a weekday)"
+    return weekday
+
+
+def next_bank_holiday(today: date) -> date:
+    """The next bank holiday from today, used as the example date on Journey Risk."""
+    return min((d for d in BANK_HOLIDAYS if d >= today), default=today)
 
 
 def load_bundle(models_dir=MODELS):

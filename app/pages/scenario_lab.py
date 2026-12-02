@@ -88,6 +88,7 @@ def scenario_form(key, d):
         with c2:
             surface = pick("Road surface", OPT["road_surface_conditions"], d["surface"], "sf")
             day = st.date_input("Date", d["day"], key=f"{key}_day", format="DD/MM/YYYY")
+            st.caption(core.day_name(day))
         hour = st.slider("Time of day", 0, 23, d["hour"], format="%d:00", key=f"{key}_hr")
     with st.expander("You, and what you might crash with", expanded=True):
         c1, c2 = st.columns(2)
