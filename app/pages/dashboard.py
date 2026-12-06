@@ -1,3 +1,5 @@
+# ===== pages/dashboard.py: THE DASHBOARD PAGE =====
+# Reads summary files made in Colab (notebooks 04 and 07) and draws charts with Plotly. No model is used here.
 import pandas as pd
 import plotly.express as px
 import streamlit as st
@@ -9,6 +11,7 @@ SEV_COLOURS = {"Slight": "#d99a00", "Serious": "#d9621a", "Fatal": "#c8102e"}
 
 
 @st.cache_data
+# Load the three summary files once (cached): dashboard.json, hotspots.json, casualties.json
 def load():
     return core.load_json("dashboard.json"), core.load_json("hotspots.json"), core.load_json("casualties.json")
 
@@ -16,6 +19,7 @@ def load():
 d, hot, cas = load()
 
 
+# Fatal share = fatal / all collisions; KSI share = (serious + fatal) / all
 def fatal_share(counts):
     return counts[2] / sum(counts)
 
@@ -24,6 +28,7 @@ def ksi_share(counts):
     return (counts[1] + counts[2]) / sum(counts)
 
 
+# HEADLINE: bank holiday drop (vs Monday-Thursday) and how much more likely rural crashes are to be fatal
 total, sev = d["total"], d["severity"]
 avg_fatal = sev[2] / total
 bh_drop = 1 - d["per_day"]["Bank holiday"] / d["per_day"]["Mon–Thu"]
@@ -32,6 +37,7 @@ rural_x = fatal_share(d["area"]["Rural"]) / fatal_share(d["area"]["Urban"])
 st.title(f"Bank holidays see {bh_drop:.0%} fewer collisions, but rural crashes are {rural_x:.1f}× as likely to be fatal")
 st.write("All police-reported road collisions in Great Britain, 2021–2025 (DfT STATS19).")
 
+# Five number boxes: total, slight, serious, fatal, killed or seriously injured
 c = st.columns(5)
 c[0].metric("Collisions", f"{total:,}")
 c[1].metric("Slight", f"{sev[0]:,}", f"{sev[0]/total:.1%} of all", delta_color="off")
@@ -39,6 +45,7 @@ c[2].metric("Serious", f"{sev[1]:,}", f"{sev[1]/total:.1%} of all", delta_color=
 c[3].metric("Fatal", f"{sev[2]:,}", f"{sev[2]/total:.1%} of all", delta_color="off")
 c[4].metric("Killed or seriously injured", f"{(sev[1]+sev[2])/total:.1%}")
 
+# Charts: collisions per year, and average collisions per day by type of day
 left, right = st.columns(2)
 with left:
     st.subheader("Collisions per year")
@@ -56,6 +63,7 @@ with right:
     st.plotly_chart(fig, width="stretch")
     st.caption(f"Days counted: {', '.join(f'{k} {v}' for k, v in d['days_counted'].items())}.")
 
+# Charts: share of collisions that are fatal by condition, and by what is involved
 left, right = st.columns(2)
 with left:
     st.subheader("Share of collisions that are fatal, by condition")
@@ -82,6 +90,7 @@ with right:
     fig.update_layout(height=400, margin=dict(t=10, b=10), yaxis=dict(autorange="reversed", title=None), showlegend=False)
     st.plotly_chart(fig, width="stretch")
 
+# WHO GETS HURT: casualties by road user and age (from the casualty file, notebook 07)
 st.subheader("Who gets hurt")
 users = pd.DataFrame({"Road user": list(cas["road_user"]),
                       "KSI %": [ksi_share(v) * 100 for v in cas["road_user"].values()],
@@ -122,6 +131,7 @@ with right:
                "Small groups (for example e-scooter riders over 75) can jump around, so check the number of casualties "
                "when you hover.")
 
+# Number boxes: drivers, passengers and pedestrians hurt, and share who are male
 c = st.columns(4)
 role = cas["role"]
 c[0].metric("Drivers and riders hurt", f"{sum(role['Driver or rider']):,}")
@@ -132,6 +142,7 @@ c[3].metric("Male", f"{male:.0%} of casualties",
             help=f"{fatal_share(cas['sex']['Male']):.1%} of male casualties died, against "
                  f"{fatal_share(cas['sex']['Female']):.1%} of female casualties.")
 
+# WHERE: how concentrated collisions are (half happen in a small share of areas) + link to the Accident Map
 st.subheader("Where collisions happen")
 cells = pd.DataFrame(hot["cells"], columns=["lat", "lon", "collisions", "ksi"]).sort_values("collisions", ascending=False)
 half = (cells["collisions"].cumsum() < cells["collisions"].sum() / 2).sum() + 1   # fewest areas holding half of all collisions

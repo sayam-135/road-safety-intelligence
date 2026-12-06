@@ -1,3 +1,4 @@
+# ===== pages/admin.py: THE ADMIN PANEL (administrators only) =====
 from datetime import datetime
 
 import pandas as pd
@@ -7,19 +8,60 @@ import auth
 import core
 import db
 
+# Stop unless the user is an administrator
 me = auth.require_admin()
 st.title("Admin panel")
 
+# Totals: users, administrators, saved journeys, saved scenarios, alerts
 s = db.stats()
-c = st.columns(5)
+c = st.columns(6)
 c[0].metric("Users", s["users"])
 c[1].metric("Administrators", s["admins"])
 c[2].metric("Saved journeys", s["journeys"])
 c[3].metric("Saved scenarios", s["scenarios"])
 c[4].metric("Alerts sent", s["notifications"])
+c[5].metric("Hazards to review", s["hazards_pending"])
 
-users_tab, models_tab, data_tab = st.tabs(["Users", "Models", "Check a new data file"])
+# Three tabs
+hazards_tab, users_tab, models_tab, data_tab = st.tabs(
+    [f"Hazard reports ({s['hazards_pending']} to review)", "Users", "Models", "Check a new data file"])
 
+# Hazard reports tab: approve or reject new reports, and mark approved ones as fixed. The reporter gets an alert each time.
+with hazards_tab:
+    pending = db.list_hazards(status="pending")
+    st.markdown(f"**Waiting for review ({len(pending)})**")
+    if not pending:
+        st.caption("No reports waiting. New reports from users appear here.")
+    for h in pending:
+        with st.container(border=True):
+            st.markdown(f"**{h['category']}** · {h['town']}" + (f", {h['location_detail']}" if h["location_detail"] else "")
+                        + f" · {h['danger']} danger · reported by **{h['reporter']}** on {h['created_at'][:10]}  \n_{h['description']}_")
+            note = st.text_input("Note to the reporter (optional)", key=f"note_{h['id']}")
+            b1, b2, _ = st.columns([1, 1, 4])
+            if b1.button("Approve", key=f"approve_{h['id']}", type="primary"):
+                db.review_hazard(h["id"], "approved", me["id"], note)
+                st.rerun()
+            if b2.button("Reject", key=f"reject_{h['id']}"):
+                db.review_hazard(h["id"], "rejected", me["id"], note)
+                st.rerun()
+    live = db.list_hazards(status="approved")
+    st.markdown(f"**On the map now ({len(live)})**")
+    if not live:
+        st.caption("No approved hazards yet.")
+    for h in live:
+        c1, c2 = st.columns([5, 1])
+        c1.markdown(f"{h['category']} · {h['town']} · {h['danger']} danger · approved {h['updated_at'][:10]}")
+        if c2.button("Mark fixed", key=f"fixed_{h['id']}"):
+            db.review_hazard(h["id"], "resolved", me["id"], "Marked as fixed by an administrator.")
+            st.rerun()
+    done = db.list_hazards(status="resolved") + db.list_hazards(status="rejected")
+    if done:
+        with st.expander(f"Closed reports ({len(done)})"):
+            st.dataframe(pd.DataFrame([{"Type": h["category"], "Where": h["town"], "Status": h["status"],
+                                        "Note": h["admin_note"] or "", "Reported by": h["reporter"],
+                                        "Updated": h["updated_at"][:10]} for h in done]), hide_index=True, width="stretch")
+
+# Users tab: change a user's role or delete a user (and everything they saved)
 with users_tab:
     users = db.list_users()
     st.dataframe(pd.DataFrame(users)[["username", "name", "email", "role", "journeys", "scenarios", "created_at"]],
@@ -48,6 +90,7 @@ with users_tab:
                 st.success("User deleted.")
                 st.rerun()
 
+# Models tab: the chosen model and its scores
 with models_tab:
     st.markdown("The website uses the models trained in the Colab notebooks. To retrain, run notebooks 01–05 with the new "
                 "data, then replace the files in the `models` folder. Training needs more memory than the website server has, "
@@ -65,6 +108,7 @@ with models_tab:
              for f in sorted(core.MODELS.glob("*"))]
     st.dataframe(pd.DataFrame(files), hide_index=True, width="stretch")
 
+# New data tab: upload next year's STATS19 collision file and check it is usable before retraining
 with data_tab:
     st.markdown("Upload a new STATS19 **collision** file (for example, next year's release) to check it is usable before "
                 "retraining. Nothing is changed on the website.")

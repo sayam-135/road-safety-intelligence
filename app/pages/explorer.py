@@ -1,3 +1,5 @@
+# ===== pages/explorer.py: THE ACCIDENT EXPLORER PAGE =====
+# Reads counts by severity, weather, lighting, road class, area and hour/weekday (notebook 04) and adds them up.
 import numpy as np
 import pandas as pd
 import plotly.express as px
@@ -14,6 +16,7 @@ DAY_ORDER = [1, 2, 3, 4, 5, 6, 0]                          # show Monday first
 
 
 @st.cache_data
+# Load explorer.json once (cached) and reshape it into two 'cubes' of counts
 def load():
     e = core.load_json("explorer.json")
     dims = e["dims"]
@@ -25,6 +28,7 @@ def load():
 
 dims, hour_cube, wd_cube, total_all = load()
 
+# ----- the filters -----
 st.title("Accident Explorer")
 st.write("Filter the historical collisions to see **when** they happen and **when they are most serious**. "
          "Every chart and sentence updates with the filters.")
@@ -37,17 +41,20 @@ choice = {"wx": c[1].selectbox("Weather", ["All"] + dims["wx"]),
           "ar": c[4].selectbox("Area", ["All"] + dims["ar"])}
 
 
+# Positions of the chosen values (or all values when 'All' is picked)
 def pick(key, keep_all=False):
     values = dims[key]
     return list(range(len(values))) if keep_all or choice[key] == "All" else [values.index(choice[key])]
 
 
+# Add up the counts that match the filters, for each severity and each hour (or weekday)
 def by_severity(cube):
     """Counts per severity (rows) and per hour or weekday (columns) for the weather, lighting, road and area filters."""
     sub = cube[np.ix_(range(3), pick("wx"), pick("lt"), pick("rc"), pick("ar"), range(cube.shape[-1]))]
     return sub.sum(axis=(1, 2, 3, 4))
 
 
+# Fatal % and killed-or-seriously-injured % for each hour/day (hidden below 300 collisions)
 def shares(counts):
     """Fatal and killed-or-seriously-injured shares (in %) for each column; hidden where there are too few collisions."""
     total = counts.sum(axis=0)
@@ -58,6 +65,7 @@ def shares(counts):
     return fatal, ksi, total
 
 
+# Do the sums for the chosen filters
 hour_sev, wd_sev = by_severity(hour_cube), by_severity(wd_cube)
 by_hour, by_wd = hour_sev[SEV_OPTIONS[sev]].sum(axis=0), wd_sev[SEV_OPTIONS[sev]].sum(axis=0)
 n = int(by_hour.sum())
@@ -65,6 +73,7 @@ all_sev = hour_sev.sum()
 fatal_h, ksi_h, total_h = shares(hour_sev)
 fatal_d, ksi_d, total_d = shares(wd_sev)
 
+# Number boxes: matching collisions, KSI share, busiest hour, most dangerous hour
 k = st.columns(4)
 k[0].metric("Matching collisions", f"{n:,}")
 k[1].metric("Killed or seriously injured", f"{(hour_sev[1].sum() + hour_sev[2].sum()) / all_sev:.1%}" if all_sev else "–",
@@ -82,6 +91,7 @@ if n == 0:
             "The charts of how serious crashes are still use all collisions that match.")
 
 # ---------- when collisions happen ----------
+# HOW MANY: bar charts by hour of day and by day of week
 left, right = st.columns(2)
 with left:
     st.subheader("How many: by hour of day")
@@ -97,6 +107,7 @@ with right:
     st.plotly_chart(fig, width="stretch")
 
 # ---------- when collisions are most serious ----------
+# HOW SERIOUS: written findings and a line chart of fatal and KSI share by hour
 st.subheader("How serious: by hour of day")
 if np.isfinite(fatal_h).sum() >= 2:
     worst, safest = int(np.nanargmax(fatal_h)), int(np.nanargmin(fatal_h))
@@ -122,6 +133,7 @@ fig.update_layout(height=340, margin=dict(t=10, b=10), yaxis=dict(ticksuffix="%"
 st.plotly_chart(fig, width="stretch")
 st.caption(f"Hours with fewer than {MIN_COUNT} matching collisions are left out, because a few crashes can swing a percentage.")
 
+# HOW SERIOUS: fatal share by day of week
 st.subheader("How serious: by day of week")
 day = pd.DataFrame({"Day": [DAY_NAMES[i] for i in DAY_ORDER], "Fatal (%)": fatal_d[DAY_ORDER],
                     "Collisions": total_d[DAY_ORDER]}).dropna()
@@ -137,6 +149,7 @@ if len(day) >= 2:
     st.plotly_chart(fig, width="stretch")
 
 # ---------- compare conditions ----------
+# COMPARE CONDITIONS: KSI share for each weather, lighting, road class or area value
 st.subheader("Compare conditions: which make crashes more serious?")
 dim = st.radio("Compare by", list(DIM_NAMES), format_func=DIM_NAMES.get, horizontal=True)
 totals = hour_cube.sum(axis=-1)                           # severity × weather × lighting × road class × area
@@ -162,6 +175,7 @@ else:
     st.info(f"Too few collisions to compare by {DIM_NAMES[dim].lower()} with these filters. Try widening them.")
 
 # ---------- download ----------
+# Download the hour-by-hour numbers as a CSV file
 table = pd.DataFrame({"Hour": [f"{h:02d}:00" for h in range(24)], "Slight": hour_sev[0], "Serious": hour_sev[1],
                       "Fatal": hour_sev[2], "Fatal (%)": np.round(fatal_h, 2), "Killed or seriously injured (%)": np.round(ksi_h, 1)})
 st.download_button("Download these numbers (CSV)", table.to_csv(index=False), file_name="accident_explorer.csv",

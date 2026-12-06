@@ -9,13 +9,15 @@ A website that analyses police-reported road collisions in Great Britain (DfT ST
 | Page | What it does |
 |---|---|
 | Dashboard | Headline figures, trends, bank holiday effect, who gets hurt |
-| Journey Risk | Enter a trip: expected collisions vs a normal weekday, and crash severity for each stretch of the route |
+| Journey Risk | Enter a trip: expected collisions vs a normal weekday, crash severity for each stretch, the best time to leave, and reported hazards near the route |
 | Accident Map | Where collisions happen, with filters and the worst areas |
 | Scenario Lab | What-if severity prediction for a road, conditions and vehicle, explained with SHAP |
-| Accident Explorer | When collisions happen (hour and weekday) for chosen conditions |
+| Accident Explorer | When collisions happen and when they are most serious (hour, weekday, condition) |
+| Area Report | Safety profile of a town or city compared with Great Britain, with a PDF report |
+| Road Hazards | Users report road hazards; administrators approve, reject or mark them fixed; approved hazards on a map and on Journey Risk routes |
 | Model Performance | How the models were tested and compared |
 | Reports & Method | PDF reports and a plain-language explanation of the method |
-| Account, My saved items, Admin panel | Login, saved journeys and scenarios, alerts, user management |
+| Account, My saved items, Admin panel | Login, saved journeys and scenarios, alerts, hazard reports, user management and hazard review |
 
 ## How it was built
 

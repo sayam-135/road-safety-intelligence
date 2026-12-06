@@ -1,5 +1,7 @@
+# ===== report.py: THE DOWNLOADABLE PDF REPORTS (ReportLab) =====
+# The pages work out the numbers and words; this file only lays them out on A4 pages.
 """PDF reports (Module 8). The pages work out all the numbers and words; this file only lays them out.
-Uses ReportLab, a standard Python PDF library. No Streamlit code here, so it can be tested on its own."""
+Uses ReportLab, a standard Python PDF library."""
 from datetime import datetime
 from io import BytesIO
 
@@ -10,6 +12,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+# Colours, page width and text styles used in the PDFs
 BLUE = colors.HexColor("#1d4f9c")
 GREY = colors.HexColor("#5a6475")
 LIGHT = colors.HexColor("#f2f5f9")
@@ -28,6 +31,7 @@ STYLES = {
 }
 
 
+# ----- small building blocks: clean text, paragraphs, tables, bar charts -----
 def clean(text):
     """The built-in PDF fonts can't draw a few symbols, so swap them for plain text."""
     return (str(text).replace("→", "to").replace("≥", ">=").replace("≤", "<=").replace("‘", "'").replace("’", "'")
@@ -80,6 +84,7 @@ def signed_bars(rows, label_width=70 * mm):
 
 
 # ---------- facts shared by both reports, taken from the saved metrics files ----------
+# ----- facts about the models and the data, shown in the reports -----
 def model_facts(bundle, metrics):
     test = metrics["test_2025"][bundle["model_name"]]
     return dict(name=bundle["model_name"], trained_on=bundle["trained_on"].split(",")[0],
@@ -116,6 +121,7 @@ def scenario_context(s, dash):
     return rows
 
 
+# ----- page layout: document, header, model section, limitations -----
 def _document(story, title):
     buf = BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm, topMargin=18 * mm,
@@ -154,6 +160,7 @@ def _limits(extra=""):
               "exact event. " + extra, "small")]
 
 
+# Build the Scenario Lab report
 def scenario_report(inputs, result, up, down, crash_rows, chosen_other, context, model, user_name=None):
     """inputs: [(question, answer)]; result: the dict from core.predict;
     up / down: [(plain-language factor, points)]; crash_rows: [(option, ksi, fatal)];
@@ -190,6 +197,7 @@ def scenario_report(inputs, result, up, down, crash_rows, chosen_other, context,
     return _document(story, "Scenario report")
 
 
+# Build the Journey Risk report
 def journey_report(trip, stretches, care, model, forecast, user_name=None):
     """trip: dict of journey facts; stretches: [(times, place, crashes text, seriousness text)];
     care: dict(place, time, fatal_pct, fatal_x, avg_pct, up, down); forecast: dict of forecast-model facts."""
@@ -217,3 +225,34 @@ def journey_report(trip, stretches, care, model, forecast, user_name=None):
         "Speed limits are assumed from the road type (motorway 70 mph, A and B roads 60 mph, local roads 30 mph), and the "
         "crash is assumed to be with a car, away from a junction. No live traffic, roadworks or weather are used.")
     return _document(story, "Journey report")
+
+
+# Build the Area Report (one town or city compared with Great Britain)
+def area_report(facts, findings, years, conditions, spots, user_name=None):
+    """facts: dict(town, radius, years, total, per_year, ksi, ksi_gb, fatal); findings: sentences (may contain **bold**);
+    years: [(year, slight, serious, fatal)]; conditions: [(name, ksi here, ksi GB)]; spots: [(where, collisions, ksi, share)]."""
+    bold = lambda t: t.replace("**", "<b>", 1).replace("**", "</b>", 1) if t.count("**") >= 2 else t
+    story = _header(f"Area report: {facts['town']} ({facts['radius']} km)", user_name)
+    story += [table([["Area", ""], ["Town or city", facts["town"]], ["Distance from the centre", f"{facts['radius']} km"],
+                     ["Years", facts["years"]], ["Collisions", f"{facts['total']:,} (about {facts['per_year']:,.0f} a year)"],
+                     ["Fatal collisions", f"{facts['fatal']:,}"],
+                     ["Killed or seriously injured", f"{facts['ksi']:.1%} (Great Britain: {facts['ksi_gb']:.1%})"]],
+                    [65 * mm, 105 * mm])]
+    story += [p("Key findings", "h2")] + [p("- " + bold(bold(f))) for f in findings]
+    story += [p("Collisions per year", "h2"),
+              table([["Year", "Slight", "Serious", "Fatal", "Total"]]
+                    + [[y, f"{a:,}", f"{b:,}", f"{c:,}", f"{a + b + c:,}"] for y, a, b, c in years],
+                    [30 * mm, 35 * mm, 35 * mm, 35 * mm, 35 * mm])]
+    if conditions:
+        story += [KeepTogether([p("Share killed or seriously injured, by condition", "h2"),
+                                bars([(f"{name} (GB {gb:.0%})", here * 100) for name, here, gb in conditions],
+                                     max(100 * max(c[1] for c in conditions), 1), lambda v: f"{v:.1f}%",
+                                     lambda i, v: RED if v >= 100 * conditions[i][2] else GREEN),
+                                p("Red: more serious than the Great Britain figure for the same condition. Green: less serious.",
+                                  "small")])]
+    story += [p("Busiest spots", "h2"),
+              table([["Where", "Collisions", "Killed or seriously injured", "Share"]]
+                    + [[w, f"{n:,}", f"{k:,}", f"{s:.0%}"] for w, n, k, s in spots], [70 * mm, 30 * mm, 45 * mm, 25 * mm])]
+    story += _limits("Collisions are counted in squares about 3 km across whose centre lies within the chosen distance of the "
+                     "town centre. Busy areas have more collisions mainly because more people travel there.")
+    return _document(story, "Area report")

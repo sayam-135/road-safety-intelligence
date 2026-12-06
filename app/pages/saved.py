@@ -1,3 +1,4 @@
+# ===== pages/saved.py: MY SAVED ITEMS (needs login) =====
 from datetime import date, datetime, time
 
 import streamlit as st
@@ -5,20 +6,24 @@ import streamlit as st
 import auth
 import db
 
+# Stop with a message if nobody is logged in
 user = auth.require_login("see your saved items")
 st.title("My saved items")
 
+# Alerts about saved journeys, with 'Mark all as read'
 notes = db.list_notifications(user["id"])
 unread = [n for n in notes if not n["is_read"]]
 st.subheader("Alerts")
 if not notes:
-    st.caption("No alerts yet. Save a journey in the next 7 days and you'll be warned here if it looks busier or riskier than usual.")
+    st.caption("No alerts yet. Save a journey in the next 7 days and you'll be warned here if it looks busier or riskier than usual. "
+               "You'll also get an alert here when an administrator reviews a hazard you reported.")
 for n in notes[:10]:
     (st.warning if not n["is_read"] else st.info)(f"{n['message']}  \n_{n['created_at'][:16].replace('T', ' ')}_")
 if unread and st.button("Mark all as read"):
     db.mark_all_read(user["id"])
     st.rerun()
 
+# Saved journeys, each with open and delete buttons
 st.subheader("Saved journeys")
 journeys = db.list_journeys(user["id"])
 if not journeys:
@@ -42,6 +47,7 @@ for j in journeys:
             db.delete_journey(user["id"], j["id"])
             st.rerun()
 
+# Saved scenarios, each with open and delete buttons
 st.subheader("Saved scenarios")
 scenarios = db.list_scenarios(user["id"])
 if not scenarios:
@@ -54,3 +60,13 @@ for s in scenarios:
         if c2.button("Delete", key=f"del_s_{s['id']}"):
             db.delete_scenario(user["id"], s["id"])
             st.rerun()
+
+# Hazards this user reported, with their status (full details on the Road Hazards page)
+st.subheader("My hazard reports")
+reports = db.list_hazards(user_id=user["id"])
+if not reports:
+    st.caption("None yet. On **Road Hazards**, use **Report a hazard**.")
+for h in reports:
+    st.markdown(f"- **{h['category']}** in {h['town']}: {db.STATUS_WORDS[h['status']]}")
+if reports:
+    st.page_link("pages/hazards.py", label="Open Road Hazards", icon=":material/warning:")

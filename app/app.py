@@ -1,3 +1,6 @@
+# ===== app.py: THE FRONT DOOR OF THE WEBSITE =====
+# Run it with: streamlit run app/app.py
+# It sets up the page, creates the database, checks alerts, builds the sidebar and the menu of pages.
 from datetime import date
 
 import streamlit as st
@@ -5,8 +8,10 @@ import streamlit as st
 import auth
 import db
 
+# Browser tab title, icon and a wide layout
 st.set_page_config(page_title="UK Road Safety Intelligence", page_icon="🛣️", layout="wide")
 
+# Colours for the sidebar (blue background, white text, green for the open page)
 st.markdown("""
 <style>
 [data-testid="stSidebar"] {background-color: #1d4f9c;}
@@ -17,20 +22,24 @@ st.markdown("""
 
 
 @st.cache_resource
+# Create the database tables once per server start (cached so it doesn't run on every click)
 def setup_database():
     db.init_db()          # creates the tables and the demo accounts the first time
     return True
 
 
+# Run the setup and find out who is logged in (if anyone)
 setup_database()
 auth.refresh()
 user = auth.current_user()
 
 # Alerts: once per login, check the user's saved journeys for the coming week.
+# Once per login: make alerts for the user's saved journeys in the next 7 days
 if user and not st.session_state.get("alerts_checked"):
     db.create_alerts_for_upcoming(user["id"], date.today())
     st.session_state["alerts_checked"] = True
 
+# The menu: every page anyone can use, grouped under 'Explore' and 'Your account'
 pages = {
     "Explore": [
         st.Page("pages/dashboard.py", title="Dashboard", icon=":material/dashboard:", default=True),
@@ -38,16 +47,21 @@ pages = {
         st.Page("pages/accident_map.py", title="Accident Map", icon=":material/map:"),
         st.Page("pages/scenario_lab.py", title="Scenario Lab", icon=":material/science:"),
         st.Page("pages/explorer.py", title="Accident Explorer", icon=":material/query_stats:"),
+        st.Page("pages/area_report.py", title="Area Report", icon=":material/location_city:"),
+        st.Page("pages/hazards.py", title="Road Hazards", icon=":material/warning:"),
         st.Page("pages/models.py", title="Model Performance", icon=":material/insights:"),
         st.Page("pages/reports.py", title="Reports & Method", icon=":material/description:"),
     ],
     "Your account": [st.Page("pages/account.py", title="Account" if user else "Log in / Register", icon=":material/person:")],
 }
+# Logged-in users also get 'My saved items'
 if user:
     pages["Your account"].append(st.Page("pages/saved.py", title="My saved items", icon=":material/bookmark:"))
+# Only administrators get the Admin panel
 if auth.is_admin():
     pages["Admin"] = [st.Page("pages/admin.py", title="Admin panel", icon=":material/admin_panel_settings:")]
 
+# Sidebar: site name, who is signed in, unread alerts and the log out button
 with st.sidebar:
     st.markdown("### UK Road Safety Intelligence")
     st.caption("STATS19 collisions in Great Britain, 2021–2025")
@@ -62,4 +76,5 @@ with st.sidebar:
     else:
         st.caption("Browsing as a guest. Log in to save journeys and get alerts.")
 
+# Show the page the user picked from the menu
 st.navigation(pages).run()

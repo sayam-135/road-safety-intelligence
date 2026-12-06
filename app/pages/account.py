@@ -1,3 +1,4 @@
+# ===== pages/account.py: LOG IN / REGISTER, AND THE ACCOUNT PAGE =====
 import streamlit as st
 
 import auth
@@ -6,6 +7,7 @@ import db
 VEHICLES = ["Car", "Motorcycle", "Van", "HGV", "Bus or coach"]
 user = auth.current_user()
 
+# Not logged in: show the 'Log in' and 'Register' tabs (passwords checked and hashed in db.py)
 if not user:
     st.title("Log in or register")
     log_tab, reg_tab = st.tabs(["Log in", "Register"])
@@ -50,6 +52,7 @@ if not user:
                     st.rerun()
     st.stop()
 
+# Logged in: profile details on the left, change password on the right, and log out
 st.title("Account")
 st.write(f"Signed in as **{user['username']}** · role: **{user['role']}** · member since {user['created_at'][:10]}")
 

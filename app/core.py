@@ -1,6 +1,7 @@
+# ===== core.py: THE PREDICTION BRAIN (shared by Scenario Lab, Journey Risk and the PDF reports) =====
+# No Streamlit code here, so it can be tested on its own with pytest.
 """Shared logic for the website: loading the model and data files, turning a scenario into model
-features, predicting with honest probabilities, and SHAP explanations. No Streamlit code here, so it
-can be unit-tested on its own."""
+features, predicting with honest probabilities, and SHAP explanations."""
 from datetime import date
 from pathlib import Path
 import json
@@ -9,12 +10,14 @@ import joblib
 import numpy as np
 import pandas as pd
 
+# Where the project folders are: models/ (saved models) and app_data/ (small summary files)
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = ROOT / "models"
 APP_DATA = ROOT / "app_data"
 
 # England and Wales bank holidays (gov.uk/bank-holidays), including future years for scenarios.
 # "(substitute)" means the holiday fell on a weekend, so the day off moved to the next weekday.
+# Bank holidays with their names, so dates can be recognised as holidays
 BANK_HOLIDAY_NAMES = {date.fromisoformat(d): name for d, name in [
     ("2021-01-01", "New Year's Day"), ("2021-04-02", "Good Friday"), ("2021-04-05", "Easter Monday"),
     ("2021-05-03", "Early May bank holiday"), ("2021-05-31", "Spring bank holiday"), ("2021-08-30", "Summer bank holiday"),
@@ -42,6 +45,7 @@ BANK_HOLIDAY_NAMES = {date.fromisoformat(d): name for d, name in [
 BANK_HOLIDAYS = set(BANK_HOLIDAY_NAMES)
 
 
+# Turn a date into everyday words, e.g. 'Christmas Day (bank holiday)' or 'Saturday'
 def day_name(day: date) -> str:
     """Everyday description of a date, e.g. 'Christmas Day (bank holiday)' or 'Saturday'."""
     name = BANK_HOLIDAY_NAMES.get(day)
@@ -57,19 +61,23 @@ def day_name(day: date) -> str:
     return weekday
 
 
+# The next bank holiday from today (used as the example date on Journey Risk)
 def next_bank_holiday(today: date) -> date:
     """The next bank holiday from today, used as the example date on Journey Risk."""
     return min((d for d in BANK_HOLIDAYS if d >= today), default=today)
 
 
+# Load the saved severity model bundle (model + feature list + settings) from models/
 def load_bundle(models_dir=MODELS):
     return joblib.load(models_dir / "severity_model.joblib")
 
 
+# Load one small JSON file from app_data/
 def load_json(name, folder=APP_DATA):
     return json.loads((folder / name).read_text(encoding="utf-8"))
 
 
+# Give junction codes readable names, so explanations say 'Crossroads' not 'code 16'
 def readable_labels(labels, presets):
     """Add junction names from the presets, so explanations say 'Crossroads' instead of 'code 16'."""
     out = {"names": dict(labels["names"]), "codes": dict(labels["codes"])}
@@ -79,6 +87,7 @@ def readable_labels(labels, presets):
     return out
 
 
+# Date and hour -> calendar inputs the model expects (day of week, month, weekend, bank holiday)
 def calendar_features(day: date, hour: int) -> dict:
     """STATS19 codes day_of_week as 1 = Sunday ... 7 = Saturday."""
     stats19_dow = (day.isoweekday() % 7) + 1
@@ -90,6 +99,7 @@ def calendar_features(day: date, hour: int) -> dict:
     }
 
 
+# MAIN STEP 1: turn the user's form answers into exactly one row of model inputs, in the right order
 def build_row(s: dict, presets: dict, bundle: dict) -> pd.DataFrame:
     """Turn a scenario (the form's answers) into exactly one row of model features.
 
@@ -124,6 +134,7 @@ def build_row(s: dict, presets: dict, bundle: dict) -> pd.DataFrame:
     return X
 
 
+# Warnings for combinations that don't make sense (e.g. a bicycle on a motorway)
 def check_scenario(s: dict) -> list:
     """Warnings for combinations that don't make sense."""
     w = []
@@ -137,12 +148,15 @@ def check_scenario(s: dict) -> list:
     return w
 
 
+# MAIN STEP 2: correct the probabilities. Training gave rare classes extra weight, so multiply by the
+# real share of each class (slight/serious/fatal) and rescale to add up to 1 -> real-world chances
 def honest_proba(bundle, p_raw):
     priors = np.asarray(bundle["class_priors"])
     p = np.asarray(p_raw) * priors
     return p / p.sum(axis=-1, keepdims=True)
 
 
+# MAIN STEP 3: predict. Returns the honest probabilities plus 'times the average' figures
 def predict(bundle, X):
     p_raw = bundle["model"].predict_proba(X)[0]
     p = honest_proba(bundle, p_raw)
@@ -157,6 +171,7 @@ def predict(bundle, X):
     }
 
 
+# MAIN STEP 4: SHAP - how much each input pushed the prediction up or down for one class
 def shap_for(explainer, X, class_idx):
     """SHAP contribution of every feature towards one class, for a single row."""
     s = explainer.shap_values(X, check_additivity=False)
@@ -164,6 +179,7 @@ def shap_for(explainer, X, class_idx):
     return pd.Series(s[:, class_idx], index=X.columns)
 
 
+# Turn one input and its value into readable text, e.g. 'Lighting: Darkness, no street lights'
 def describe(feature, value, labels):
     """Readable 'name = value' text for a feature, using feature_labels.json."""
     name = labels["names"].get(feature, feature)

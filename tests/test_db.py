@@ -77,3 +77,53 @@ def test_deleting_a_user_deletes_their_saved_items(temp_db):
     temp_db.delete_user(sam)
     assert temp_db.list_journeys(sam) == []
     assert temp_db.get_user(sam) is None
+
+
+# ---------- hazard reports ----------
+def _reporter(temp_db):
+    return temp_db.check_login("demo", "Demo@2026")["id"], temp_db.check_login("admin", "Admin@2026")["id"]
+
+
+def test_new_hazard_waits_for_review(temp_db):
+    user, _ = _reporter(temp_db)
+    hid = temp_db.create_hazard(user, "Pothole or damaged road", "Deep pothole in the left lane", "Leeds", "A61", 53.8, -1.55, "High")
+    assert temp_db.get_hazard(hid)["status"] == "pending"
+    assert temp_db.list_hazards(status="approved") == []           # not on the public map yet
+    assert temp_db.stats()["hazards_pending"] == 1
+
+
+def test_bad_hazard_reports_are_refused(temp_db):
+    user, _ = _reporter(temp_db)
+    assert temp_db.hazard_problems("Not a type", "short", "") == [
+        "choose a type of hazard", "describe the hazard in at least 10 characters", "give the town, city or postcode"]
+    with pytest.raises(ValueError):
+        temp_db.create_hazard(user, "Other", "too short", "Leeds")
+
+
+def test_approving_a_hazard_shows_it_and_alerts_the_reporter(temp_db):
+    user, admin = _reporter(temp_db)
+    hid = temp_db.create_hazard(user, "Flooding or ice", "Road floods after heavy rain", "York", lat=53.96, lon=-1.08)
+    temp_db.review_hazard(hid, "approved", admin, "Thanks, passed to the council")
+    assert [h["id"] for h in temp_db.list_hazards(status="approved")] == [hid]
+    alerts = temp_db.list_notifications(user, unread_only=True)
+    assert len(alerts) == 1 and "approved" in alerts[0]["message"] and "council" in alerts[0]["message"]
+    temp_db.review_hazard(hid, "resolved", admin)
+    assert temp_db.get_hazard(hid)["status"] == "resolved"
+
+
+def test_only_pending_reports_can_be_withdrawn_by_their_owner(temp_db):
+    user, admin = _reporter(temp_db)
+    hid = temp_db.create_hazard(user, "Speeding traffic", "Cars speed past the school gates", "Bath")
+    assert not temp_db.withdraw_hazard(admin, hid)                  # someone else's report
+    temp_db.review_hazard(hid, "approved", admin)
+    assert not temp_db.withdraw_hazard(user, hid)                   # already reviewed
+    hid2 = temp_db.create_hazard(user, "Other", "Fallen tree branch over the lane", "Bath")
+    assert temp_db.withdraw_hazard(user, hid2) and temp_db.get_hazard(hid2) is None
+
+
+def test_deleting_a_user_deletes_their_hazard_reports(temp_db):
+    temp_db.create_user("kim", "Kim", "Secret123")
+    kim = temp_db.check_login("kim", "Secret123")["id"]
+    temp_db.create_hazard(kim, "Other", "Broken barrier on the bend", "Hull")
+    temp_db.delete_user(kim)
+    assert temp_db.list_hazards() == []

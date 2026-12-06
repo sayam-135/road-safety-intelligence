@@ -1,3 +1,5 @@
+# ===== pages/reports.py: REPORTS AND METHOD PAGE =====
+# Download the latest PDF reports, and read the method in plain language.
 import pandas as pd
 import streamlit as st
 
@@ -5,6 +7,7 @@ import core
 
 
 @st.cache_data
+# Load the files used for the facts on this page
 def load_files():
     return (core.load_json("dashboard.json"), core.load_json("severity_metrics.json", core.MODELS),
             core.load_json("forecast_metrics.json", core.MODELS))
@@ -17,6 +20,7 @@ st.title("Reports & Method")
 st.write("Download PDF reports of your results, and read how the website's predictions are made.")
 tab_reports, tab_method = st.tabs(["Your reports", "How it works"])
 
+# Tab 1: download the latest scenario and journey reports made in this visit
 with tab_reports:
     c1, c2 = st.columns(2)
     with c1:
@@ -47,6 +51,7 @@ with tab_reports:
     st.caption("Reports are made from your most recent result in this visit. You can also download them straight from "
                "the Scenario Lab and Journey Risk pages.")
 
+# Tab 2: how it works - data, prediction, explanation, forecasting, limitations
 with tab_method:
     st.subheader("1. The data")
     st.write(f"Police-reported road collisions in Great Britain from the Department for Transport (STATS19), "

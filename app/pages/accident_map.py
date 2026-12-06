@@ -1,3 +1,5 @@
+# ===== pages/accident_map.py: THE ACCIDENT MAP PAGE =====
+# Reads collision counts per ~3 km square for every filter combination (notebook 06) and draws a Plotly map.
 import math
 
 import numpy as np
@@ -13,6 +15,7 @@ TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light
 
 
 @st.cache_data
+# Load the map data once (cached): map_cells.json and fatal_points.json
 def load_map_data():
     """Collision counts per ~3 km square for every filter combination (made by notebook 06)."""
     m = core.load_json("map_cells.json")
@@ -24,17 +27,12 @@ def load_map_data():
 
 
 # London is too big for one name, so a few well-known districts are added to the built-in towns.
-LONDON = {"westminster": (51.4975, -0.1357), "city of london": (51.5155, -0.0922), "camden": (51.5390, -0.1426),
-          "islington": (51.5465, -0.1058), "hackney": (51.5450, -0.0553), "stratford": (51.5413, 0.0003),
-          "southwark": (51.5035, -0.0804), "brixton": (51.4613, -0.1156), "lewisham": (51.4452, -0.0209),
-          "greenwich": (51.4826, -0.0077), "wandsworth": (51.4571, -0.1931), "hammersmith": (51.4927, -0.2240),
-          "ealing": (51.5130, -0.3089), "wembley": (51.5560, -0.2796), "tottenham": (51.5882, -0.0718),
-          "walthamstow": (51.5839, -0.0199), "ilford": (51.5590, 0.0741), "croydon": (51.3762, -0.0982),
-          "kingston upon thames": (51.4123, -0.3007), "romford": (51.5750, 0.1830), "hounslow": (51.4668, -0.3615),
-          "enfield": (51.6523, -0.0807), "barnet": (51.6252, -0.1517), "bromley": (51.4039, 0.0198)}
+# London districts, so places in London get sensible names
+LONDON = J.LONDON_DISTRICTS
 PLACES = {**J.TOWNS, **LONDON}
 
 
+# Name a spot by the nearest town or London district, e.g. '6 km north-east of Leeds'
 def place_name(lat, lon):
     """Describe a spot by the nearest town or London district, e.g. 'Central Leeds' or '6 km north-east of Leeds'."""
     name, (tlat, tlon) = min(PLACES.items(), key=lambda kv: J.km_between((lat, lon), kv[1]))
@@ -49,6 +47,7 @@ def place_name(lat, lon):
 
 cells, fatal, WEATHER, ROAD, LIGHT = load_map_data()
 
+# ----- the page: title and filters (years, severity, weather, road, lighting, what to show) -----
 st.title("Accident Map")
 st.write("See where collisions happened in Great Britain from 2021 to 2025. Choose what to show, then zoom in on the "
          "worst areas. Each dot is an area about 3 km across.")
@@ -80,6 +79,7 @@ if not severities:
     st.stop()
 
 
+# Keep only the rows that match the filters
 def matches(frame):
     """True for rows that fit the filters. Filters are stored as positions in the lists, e.g. Rain = 1."""
     keep = frame["year"].between(*years)
@@ -93,6 +93,7 @@ def matches(frame):
 
 
 # One row per square: collisions of the chosen severities (n), all collisions, and killed or seriously injured.
+# Add up the matching counts for each square, and work out the share killed or seriously injured
 rows = cells[matches(cells)]
 picked = rows["severity"].isin([SEVERITY.index(s) for s in severities])
 area = pd.DataFrame({"n": rows[picked].groupby(["lat", "lon"])["n"].sum(),
@@ -107,6 +108,7 @@ if shown.empty:
     st.stop()
 
 # ---------- headline numbers ----------
+# Number boxes: collisions, fatal, share killed or seriously injured, areas shown
 m = st.columns(4)
 m[0].metric("Collisions", f"{int(area['n'].sum()):,}")
 m[1].metric("Fatal", f"{int(area['fatal'].sum()) if 'Fatal' in severities else 0:,}")
@@ -116,6 +118,7 @@ m[2].metric("Killed or seriously injured", f"{area['ksi'].sum() / area['all'].su
 m[3].metric("Areas shown", f"{len(shown):,}")
 
 # ---------- worst areas ----------
+# The 10 worst areas, named after the nearest town; zoom list and 'show each fatal collision' switch
 worst = shown.sort_values("ksi_share" if by_share else "n", ascending=False).head(10)
 worst = worst.assign(place=[place_name(a, b) for a, b in zip(worst["lat"], worst["lon"])])
 
@@ -136,6 +139,7 @@ if not by_share:
 else:
     colour, scale = shown["ksi_share"] * 100, "RdYlGn_r"
     bar = dict(title="% killed or<br>seriously injured", ticksuffix="%")
+# Draw the map: one dot per square (bigger and darker = more collisions or higher share)
 hover = [f"<b>{int(n):,} collisions</b><br>{int(k):,} of all {int(a):,} killed or seriously injured ({s:.0%})"
          for n, a, k, s in zip(shown["n"], shown["all"], shown["ksi"], shown["ksi_share"])]
 
@@ -157,6 +161,7 @@ fig.update_layout(height=640, margin=dict(t=0, b=0, l=0, r=0), showlegend=False,
                                     "source": [TILES]}]))
 st.plotly_chart(fig, width="stretch", key=f"map_{zoom_to}")
 
+# The 'Worst areas' table
 st.subheader("Worst areas for these filters")
 table = worst.assign(**{"Collisions": worst["all" if by_share else "n"].astype(int), "Killed or seriously injured": worst["ksi"].astype(int),
                         "Share serious or fatal": (worst["ksi_share"] * 100).round(1)})

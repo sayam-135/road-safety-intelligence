@@ -1,3 +1,5 @@
+# ===== pages/scenario_lab.py: THE SCENARIO LAB PAGE (what-if severity prediction) =====
+# Uses the random forest (severity_model.joblib) through core.py, SHAP for explanations, Plotly for charts.
 from datetime import date
 
 import shap
@@ -11,12 +13,14 @@ import report
 
 
 @st.cache_resource
+# Load the saved model and its SHAP explainer once (cached)
 def load_model():
     bundle = core.load_bundle()
     return bundle, shap.TreeExplainer(bundle["model"])
 
 
 @st.cache_data
+# Load the presets, readable labels, dashboard figures and model metrics once (cached)
 def load_files():
     presets = core.load_json("scenario_presets.json")
     labels = core.readable_labels(core.load_json("feature_labels.json", core.MODELS), presets)
@@ -28,6 +32,7 @@ presets, labels, dashboard, metrics = load_files()
 OPT = presets["options"]
 
 # Questions a driver can answer about themselves and the road, mapped to the model's inputs.
+# Choices shown in the form, and the model inputs each one stands for
 MY_VEHICLE = {"Car": "veh_car", "Motorcycle": "veh_motorcycle", "Bicycle": "veh_pedal_cycle", "Van": "veh_van",
               "HGV (lorry)": "veh_hgv", "Bus or coach": "veh_bus", "E-scooter": "veh_escooter"}
 CRASH_WITH = {"Another car": "veh_car", "A motorcycle": "veh_motorcycle", "A bicycle": "veh_pedal_cycle",
@@ -38,6 +43,7 @@ WHERE = {"Open road (not at a junction)": "Not at a junction", "T-junction": "T 
          "Crossroads": "Crossroads", "Roundabout": "Roundabout", "Driveway or entrance": "Private drive or entrance",
          "Junction with more than four roads": "More than four arms", "Other junction": "Other junction"}
 
+# Ready-made example scenarios
 PRESETS = {
     "A": dict(first_road_class="A road", road_type="Single carriageway", speed_limit=30, area="Urban",
               where="T-junction", light="Daylight", weather="Fine", surface="Dry",
@@ -48,6 +54,7 @@ PRESETS = {
 }
 
 
+# Turn 'my vehicle', 'what I might crash with' and 'my age' into model inputs
 def involvement(mine, other, age):
     """Turn 'my vehicle', 'what I might crash with' and 'my age' into the model's inputs."""
     vehicles = {MY_VEHICLE[mine]}
@@ -59,6 +66,7 @@ def involvement(mine, other, age):
                 young_driver=age == "Under 25", older_driver=age == "70 or over")
 
 
+# THE FORM: all the inputs for one scenario (road, speed, junction, lighting, weather, surface, time, vehicles)
 def scenario_form(key, d):
     """Inputs for one scenario. Returns the answers in model terms."""
     def pick(label, options, default, k, help=None):
@@ -113,6 +121,7 @@ def scenario_form(key, d):
     )
 
 
+# The biggest SHAP pushes up and down, in words (used in the PDF report)
 def top_factors(contrib, X, n_up=4, n_down=3):
     """The biggest SHAP pushes on the fatal score, as (readable text, points), for the PDF report."""
     order = contrib.sort_values(ascending=False)
@@ -121,6 +130,7 @@ def top_factors(contrib, X, n_up=4, n_down=3):
     return up, down
 
 
+# SHOW A RESULT: check -> build inputs -> predict -> probabilities, 'times the average', SHAP bars, save, PDF
 def show_result(s, title):
     for w in core.check_scenario(s):
         st.warning(w)
@@ -163,10 +173,12 @@ def show_result(s, title):
     return r
 
 
+# ----- the page itself -----
 st.title("Scenario Lab")
 st.write("A **what-if** tool: describe a road, the conditions and your vehicle, and see how serious a crash there would "
          "likely be, and why. You only need to know about yourself and the road. Anything you're unsure of, leave as it is. "
          "For a real trip, **Journey Risk** fills in the road details for you.")
+# One scenario, or two side by side when 'Compare two scenarios' is switched on
 compare = st.toggle("Compare two scenarios", value=False)
 
 if compare:
@@ -193,6 +205,7 @@ else:
     with right:
         show_result(sa, "Result")
 
+# Note at the bottom: probabilities are corrected to real collision rates
 st.caption("Probabilities are corrected for the class weighting used in training, so they match real collision rates. "
            "Based on police-reported collisions in Great Britain, 2021–2025. This is a research prototype, "
            "not a prediction that any person will crash.")

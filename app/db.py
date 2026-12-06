@@ -1,3 +1,5 @@
+# ===== db.py: THE DATABASE (SQLite) =====
+# Users, saved journeys, saved scenarios and alerts. Every query uses ? placeholders (protects against SQL injection).
 """The website's database: users, saved journeys, saved scenarios and notifications.
 
 SQLite stores everything in one file (app.db) and is built into Python, so nothing extra is installed.
@@ -10,9 +12,11 @@ import sqlite3
 
 from core import ROOT
 
+# The database is one file: app.db
 DB_PATH = ROOT / "app.db"
 
 
+# Open a connection; rows behave like dictionaries; foreign keys switched on
 def connect():
     con = sqlite3.connect(DB_PATH)
     con.row_factory = sqlite3.Row            # rows behave like dictionaries
@@ -20,6 +24,7 @@ def connect():
     return con
 
 
+# Create the four tables if they don't exist yet, and add two demo accounts the first time
 def init_db():
     """Create the tables if they don't exist, and add two demo accounts the first time."""
     with connect() as con:
@@ -64,17 +69,34 @@ def init_db():
             is_read INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS hazards (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            category TEXT NOT NULL,
+            description TEXT NOT NULL,
+            town TEXT NOT NULL,
+            location_detail TEXT,
+            lat REAL, lon REAL,
+            danger TEXT NOT NULL DEFAULT 'Medium' CHECK (danger IN ('Low', 'Medium', 'High')),
+            status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'resolved')),
+            admin_note TEXT,
+            reviewed_by INTEGER,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
         """)
         if con.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
             create_user("admin", "Site administrator", "Admin@2026", role="admin", con=con)
             create_user("demo", "Demo user", "Demo@2026", con=con, home_town="London")
 
 
+# Current date and time as text (stored with each row)
 def now():
     return datetime.now().isoformat(timespec="seconds")
 
 
 # ---------- passwords ----------
+# PASSWORDS: random 16-byte salt + PBKDF2-HMAC-SHA256, 200,000 rounds. Only the hash is stored, never the password
 def hash_password(password, salt=None):
     """PBKDF2-HMAC-SHA256 with a random 16-byte salt and 200,000 rounds."""
     salt = salt or os.urandom(16).hex()
@@ -82,6 +104,7 @@ def hash_password(password, salt=None):
     return digest, salt
 
 
+# Check a new password follows the rules (at least 8 characters, a number and a letter)
 def password_problems(password):
     problems = []
     if len(password) < 8:
@@ -94,6 +117,7 @@ def password_problems(password):
 
 
 # ---------- users ----------
+# Create a new user (password is hashed first)
 def create_user(username, name, password, email=None, role="user", home_town=None, con=None):
     digest, salt = hash_password(password)
     sql = ("INSERT INTO users (username, name, email, password_hash, salt, role, home_town, created_at) "
@@ -106,11 +130,13 @@ def create_user(username, name, password, email=None, role="user", home_town=Non
         c.execute(sql, args)
 
 
+# Is this username already used?
 def username_taken(username):
     with connect() as con:
         return con.execute("SELECT 1 FROM users WHERE username = ?", (username.strip().lower(),)).fetchone() is not None
 
 
+# LOGIN: hash the typed password with the stored salt and compare with the stored hash
 def check_login(username, password):
     """Return the user as a dict if the password is right, otherwise None."""
     with connect() as con:
@@ -120,6 +146,7 @@ def check_login(username, password):
     return None
 
 
+# A copy of the user without the password fields, safe to keep in the session
 def public(row):
     """A user without the password fields, safe to keep in the session."""
     d = dict(row)
@@ -128,6 +155,7 @@ def public(row):
     return d
 
 
+# ----- account functions: get, update profile, change password -----
 def get_user(user_id):
     with connect() as con:
         row = con.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
@@ -146,6 +174,7 @@ def change_password(user_id, new_password):
         con.execute("UPDATE users SET password_hash = ?, salt = ? WHERE id = ?", (digest, salt, user_id))
 
 
+# ----- admin functions: list users, change role, delete user, count admins -----
 def list_users():
     with connect() as con:
         rows = con.execute("""
@@ -172,6 +201,7 @@ def admin_count():
 
 
 # ---------- saved journeys and scenarios ----------
+# ----- saved journeys -----
 def save_journey(user_id, j):
     with connect() as con:
         con.execute("""INSERT INTO saved_journeys (user_id, from_place, to_place, travel_date, travel_time, vehicle,
@@ -193,6 +223,7 @@ def delete_journey(user_id, journey_id):
         con.execute("DELETE FROM saved_journeys WHERE id = ? AND user_id = ?", (journey_id, user_id))
 
 
+# ----- saved scenarios -----
 def save_scenario(user_id, name, scenario, fatal_prob, ksi_prob):
     s = dict(scenario, day=str(scenario["day"]))          # dates aren't JSON, so store as text
     with connect() as con:
@@ -212,6 +243,7 @@ def delete_scenario(user_id, scenario_id):
 
 
 # ---------- notifications ----------
+# ALERTS: for saved journeys in the next 7 days, add a notification if they look busier or riskier than usual
 def create_alerts_for_upcoming(user_id, today, days_ahead=7):
     """Add one notification per saved journey in the next week that looks busier or riskier than usual.
     Uses the forecast saved with the journey, so no internet is needed. Never adds the same alert twice."""
@@ -240,6 +272,7 @@ def create_alerts_for_upcoming(user_id, today, days_ahead=7):
     return added
 
 
+# List alerts, and mark them all as read
 def list_notifications(user_id, unread_only=False):
     sql = "SELECT * FROM notifications WHERE user_id = ?" + (" AND is_read = 0" if unread_only else "") + " ORDER BY created_at DESC"
     with connect() as con:
@@ -251,9 +284,86 @@ def mark_all_read(user_id):
         con.execute("UPDATE notifications SET is_read = 1 WHERE user_id = ?", (user_id,))
 
 
+# Totals for the admin panel (users, admins, saved items, alerts)
 def stats():
     with connect() as con:
         q = lambda sql: con.execute(sql).fetchone()[0]
         return {"users": q("SELECT COUNT(*) FROM users"), "admins": q("SELECT COUNT(*) FROM users WHERE role = 'admin'"),
                 "journeys": q("SELECT COUNT(*) FROM saved_journeys"), "scenarios": q("SELECT COUNT(*) FROM saved_scenarios"),
-                "notifications": q("SELECT COUNT(*) FROM notifications")}
+                "notifications": q("SELECT COUNT(*) FROM notifications"),
+                "hazards_pending": q("SELECT COUNT(*) FROM hazards WHERE status = 'pending'"),
+                "hazards_live": q("SELECT COUNT(*) FROM hazards WHERE status = 'approved'")}
+
+
+# ----- hazard reports: users report road hazards, administrators review them -----
+# Types of hazard a user can report, and how dangerous they think it is
+HAZARD_TYPES = ["Pothole or damaged road", "Broken or missing street lights", "Dangerous junction",
+                "Speeding traffic", "Poor visibility (trees, hedges, signs)", "Flooding or ice",
+                "Unsafe crossing for pedestrians", "Missing or damaged road signs", "Other"]
+DANGER_LEVELS = ["Low", "Medium", "High"]
+STATUS_WORDS = {"pending": "Waiting for review", "approved": "Approved: shown on the map",
+                "rejected": "Not approved", "resolved": "Fixed or no longer a problem"}
+
+
+# Check a report before saving it; returns a list of problems (empty = fine)
+def hazard_problems(category, description, town):
+    problems = []
+    if category not in HAZARD_TYPES:
+        problems.append("choose a type of hazard")
+    if len((description or "").strip()) < 10:
+        problems.append("describe the hazard in at least 10 characters")
+    if not (town or "").strip():
+        problems.append("give the town, city or postcode")
+    return problems
+
+
+# Save a new report from a user; it starts as 'pending' until an administrator reviews it
+def create_hazard(user_id, category, description, town, location_detail=None, lat=None, lon=None, danger="Medium"):
+    problems = hazard_problems(category, description, town)
+    if problems or danger not in DANGER_LEVELS:
+        raise ValueError("; ".join(problems) or "choose a danger level")
+    with connect() as con:
+        cur = con.execute("""INSERT INTO hazards (user_id, category, description, town, location_detail, lat, lon, danger,
+                             created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                          (user_id, category, description.strip(), town.strip(), (location_detail or "").strip() or None,
+                           lat, lon, danger, now(), now()))
+        return cur.lastrowid
+
+
+# List reports, newest first; optionally only one status, or only one user's reports (with the reporter's name)
+def list_hazards(status=None, user_id=None):
+    sql = ("SELECT h.*, u.username AS reporter FROM hazards h JOIN users u ON u.id = h.user_id WHERE 1 = 1"
+           + (" AND h.status = ?" if status else "") + (" AND h.user_id = ?" if user_id else "") + " ORDER BY h.id DESC")
+    args = [a for a in (status, user_id) if a]
+    with connect() as con:
+        return [dict(r) for r in con.execute(sql, args).fetchall()]
+
+
+def get_hazard(hazard_id):
+    with connect() as con:
+        r = con.execute("SELECT * FROM hazards WHERE id = ?", (hazard_id,)).fetchone()
+        return dict(r) if r else None
+
+
+# ADMIN REVIEW: approve, reject or mark resolved, with an optional note; the reporter gets an alert about it
+def review_hazard(hazard_id, status, admin_id, note=None):
+    if status not in ("approved", "rejected", "resolved"):
+        raise ValueError("status must be approved, rejected or resolved")
+    h = get_hazard(hazard_id)
+    if h is None:
+        raise ValueError("no such report")
+    with connect() as con:
+        con.execute("UPDATE hazards SET status = ?, admin_note = ?, reviewed_by = ?, updated_at = ? WHERE id = ?",
+                    (status, (note or "").strip() or None, admin_id, now(), hazard_id))
+        words = {"approved": "was approved and is now shown on the Road Hazards map",
+                 "rejected": "was not approved", "resolved": "has been marked as fixed"}[status]
+        msg = f"Your hazard report \"{h['category']}\" in {h['town']} {words}." + (f" Note: {note.strip()}" if note and note.strip() else "")
+        con.execute("INSERT INTO notifications (user_id, message, level, created_at) VALUES (?, ?, ?, ?)",
+                    (h["user_id"], msg, "success" if status != "rejected" else "info", now()))
+
+
+# A user can withdraw their own report while it is still waiting for review
+def withdraw_hazard(user_id, hazard_id):
+    with connect() as con:
+        cur = con.execute("DELETE FROM hazards WHERE id = ? AND user_id = ? AND status = 'pending'", (hazard_id, user_id))
+        return cur.rowcount == 1
