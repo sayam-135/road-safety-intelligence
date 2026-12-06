@@ -85,7 +85,7 @@ for which, default in (("from", (user or {}).get("home_town") or "London"), ("to
         set_place(which, st.session_state.pop(f"j_{which}"))
     elif f"j_{which}_pick" not in st.session_state:
         set_place(which, default)
-st.session_state.setdefault("j_date", core.next_bank_holiday(date.today()))   # shows the holiday effect
+st.session_state.setdefault("j_date", date.today())                     # today, so the weather forecast is available
 st.session_state.setdefault("j_time", time(12, 0))
 st.session_state.setdefault("j_vehicle", (user or {}).get("default_vehicle") or "Car")
 st.session_state.setdefault("j_weather", AUTO)
