@@ -161,3 +161,13 @@ def test_best_time_uses_the_forecast(forecast, bundle, presets, fake_route):
     series = [h["hourly"] for h in _fake_forecast(5, day, rainy_place=2)]
     rows = J.compare_departures(forecast, bundle, presets, fake_route, day, [10, 14], 1, 1, "veh_car", weather_series=series)
     assert all(abs(r["wet_share"] - 0.2) < 1e-9 for r in rows)    # one of the five sections is wet
+
+
+def test_recent_past_trip_still_gets_weather(monkeypatch, fake_route):
+    from datetime import date
+    day = date(2026, 12, 5)                                      # yesterday
+    secs = J.split_sections(fake_route, datetime(2026, 12, 5, 12, 0))
+    monkeypatch.setattr(J, "_get", lambda url, params: _fake_forecast(len(params["latitude"].split(",")), day))
+    assert J.apply_route_weather(secs, J.fetch_route_weather(secs, today=date(2026, 12, 6))) == len(secs)
+    assert J.weather_date_status(date(2026, 1, 1), date(2026, 12, 6)) == "too long ago"
+    assert J.weather_date_status(date(2027, 1, 30), date(2026, 12, 6)) == "too far ahead"

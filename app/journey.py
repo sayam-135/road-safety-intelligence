@@ -320,6 +320,7 @@ def hazards_near_route(route, hazards, max_km=2.0):
 # ----- weather along the route: a free forecast service (Open-Meteo), turned into STATS19 weather and road surface -----
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 FORECAST_DAYS_AHEAD = 15       # the free forecast covers about the next two weeks
+WEATHER_DAYS_BACK = 60         # the service also keeps the hourly weather of recent past days, so recent trips can be checked
 HIGH_WIND_KMH = 50             # strong winds; STATS19 has 'Fine, high winds' and 'Rain, high winds'
 
 
@@ -347,15 +348,24 @@ def weather_to_stats19(code, rain_mm, temp_c, wind_kmh, recent_rain_mm=0.0):
     return weather, surface
 
 
-# Fetch the hourly forecast for every section's middle point in ONE request (from the day of travel to the day after,
-# so later departure times are covered too). Returns one hourly series per section, or None if the date is out of
-# range or the service doesn't answer.
+# Is there weather for this date? 'ok', 'too far ahead' or 'too long ago'
+def weather_date_status(day, today):
+    if day > today + timedelta(days=FORECAST_DAYS_AHEAD):
+        return "too far ahead"
+    if day < today - timedelta(days=WEATHER_DAYS_BACK):
+        return "too long ago"
+    return "ok"
+
+
+# Fetch the hourly weather for every section's middle point in ONE request (from the day of travel to the day after,
+# so later departure times are covered too). Future dates get the forecast; recent past dates get the weather the
+# service recorded. Returns one hourly series per section, or None if the date is out of range or the service doesn't answer.
 def fetch_route_weather(sections, today):
     if not sections:
         return None
     first = min(s["time"] for s in sections).date()
     last = min(max(s["time"] for s in sections).date() + timedelta(days=1), today + timedelta(days=FORECAST_DAYS_AHEAD))
-    if (first - today).days < 0 or first > last:
+    if weather_date_status(first, today) != "ok" or first > last:
         return None
     params = {"latitude": ",".join(f"{s['mid'][0]:.3f}" for s in sections),
               "longitude": ",".join(f"{s['mid'][1]:.3f}" for s in sections),
@@ -381,6 +391,8 @@ def apply_route_weather(sections, series):
         if stamp not in times:
             continue
         i = times.index(stamp)
+        if h["weather_code"][i] is None or h["temperature_2m"][i] is None:   # an hour the service has no value for
+            continue
         rain = h["precipitation"][i] or 0.0
         recent = sum((x or 0.0) for x in h["precipitation"][max(0, i - 3):i])
         s["weather"], s["surface"] = weather_to_stats19(h["weather_code"][i], rain, h["temperature_2m"][i],

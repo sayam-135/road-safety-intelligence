@@ -47,7 +47,6 @@ pages = {
         st.Page("pages/accident_map.py", title="Accident Map", icon=":material/map:"),
         st.Page("pages/scenario_lab.py", title="Scenario Lab", icon=":material/science:"),
         st.Page("pages/explorer.py", title="Accident Explorer", icon=":material/query_stats:"),
-        st.Page("pages/area_report.py", title="Area Report", icon=":material/location_city:"),
         st.Page("pages/hazards.py", title="Road Hazards", icon=":material/warning:"),
         st.Page("pages/models.py", title="Model Performance", icon=":material/insights:"),
         st.Page("pages/reports.py", title="Reports & Method", icon=":material/description:"),

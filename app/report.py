@@ -225,34 +225,3 @@ def journey_report(trip, stretches, care, model, forecast, user_name=None):
         "Speed limits are assumed from the road type (motorway 70 mph, A and B roads 60 mph, local roads 30 mph), and the "
         "crash is assumed to be with a car, away from a junction. No live traffic, roadworks or weather are used.")
     return _document(story, "Journey report")
-
-
-# Build the Area Report (one town or city compared with Great Britain)
-def area_report(facts, findings, years, conditions, spots, user_name=None):
-    """facts: dict(town, radius, years, total, per_year, ksi, ksi_gb, fatal); findings: sentences (may contain **bold**);
-    years: [(year, slight, serious, fatal)]; conditions: [(name, ksi here, ksi GB)]; spots: [(where, collisions, ksi, share)]."""
-    bold = lambda t: t.replace("**", "<b>", 1).replace("**", "</b>", 1) if t.count("**") >= 2 else t
-    story = _header(f"Area report: {facts['town']} ({facts['radius']} km)", user_name)
-    story += [table([["Area", ""], ["Town or city", facts["town"]], ["Distance from the centre", f"{facts['radius']} km"],
-                     ["Years", facts["years"]], ["Collisions", f"{facts['total']:,} (about {facts['per_year']:,.0f} a year)"],
-                     ["Fatal collisions", f"{facts['fatal']:,}"],
-                     ["Killed or seriously injured", f"{facts['ksi']:.1%} (Great Britain: {facts['ksi_gb']:.1%})"]],
-                    [65 * mm, 105 * mm])]
-    story += [p("Key findings", "h2")] + [p("- " + bold(bold(f))) for f in findings]
-    story += [p("Collisions per year", "h2"),
-              table([["Year", "Slight", "Serious", "Fatal", "Total"]]
-                    + [[y, f"{a:,}", f"{b:,}", f"{c:,}", f"{a + b + c:,}"] for y, a, b, c in years],
-                    [30 * mm, 35 * mm, 35 * mm, 35 * mm, 35 * mm])]
-    if conditions:
-        story += [KeepTogether([p("Share killed or seriously injured, by condition", "h2"),
-                                bars([(f"{name} (GB {gb:.0%})", here * 100) for name, here, gb in conditions],
-                                     max(100 * max(c[1] for c in conditions), 1), lambda v: f"{v:.1f}%",
-                                     lambda i, v: RED if v >= 100 * conditions[i][2] else GREEN),
-                                p("Red: more serious than the Great Britain figure for the same condition. Green: less serious.",
-                                  "small")])]
-    story += [p("Busiest spots", "h2"),
-              table([["Where", "Collisions", "Killed or seriously injured", "Share"]]
-                    + [[w, f"{n:,}", f"{k:,}", f"{s:.0%}"] for w, n, k, s in spots], [70 * mm, 30 * mm, 45 * mm, 25 * mm])]
-    story += _limits("Collisions are counted in squares about 3 km across whose centre lies within the chosen distance of the "
-                     "town centre. Busy areas have more collisions mainly because more people travel there.")
-    return _document(story, "Area report")

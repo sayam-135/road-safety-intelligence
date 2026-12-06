@@ -13,7 +13,6 @@ A website that analyses police-reported road collisions in Great Britain (DfT ST
 | Accident Map | Where collisions happen, with filters and the worst areas |
 | Scenario Lab | What-if severity prediction for a road, conditions and vehicle, explained with SHAP |
 | Accident Explorer | When collisions happen and when they are most serious (hour, weekday, condition) |
-| Area Report | Safety profile of a town or city compared with Great Britain, with a PDF report |
 | Road Hazards | Users report road hazards; administrators approve, reject or mark them fixed; approved hazards on a map and on Journey Risk routes |
 | Model Performance | How the models were tested and compared |
 | Reports & Method | PDF reports and a plain-language explanation of the method |

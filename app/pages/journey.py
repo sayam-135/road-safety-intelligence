@@ -111,7 +111,7 @@ with st.form("journey"):
     c1, c2 = st.columns(2)
     weather = c1.selectbox("Weather", [AUTO] + list(OPT["weather_conditions"]), key="j_weather",
                            help="Automatic uses the weather forecast for the time you reach each part of the route "
-                                "(available for the next 15 days). Or choose one weather for the whole trip.")
+                                "(for trips up to 15 days ahead; for a recent past trip it uses the weather on that day). Or choose one weather for the whole trip.")
     surface = c2.selectbox("Road surface", [AUTO] + list(OPT["road_surface_conditions"]), key="j_surface",
                            help="Automatic works out wet, icy or snowy roads from the forecast rain, snow and temperature.")
     submitted = st.form_submit_button("Check journey", type="primary")
@@ -278,14 +278,17 @@ if trip.get("auto"):
         bits = [f"**{w.lower()}, {sf.lower()} road** ({len(v)} of {len(secs)} parts, e.g. {v[0]['place']})" for (w, sf), v in
                 sorted(parts.items(), key=lambda kv: -len(kv[1]))]
         temps = [s["forecast_weather"]["temp_c"] for s in secs if "forecast_weather" in s]
-        st.info("**Weather along the route (forecast):** " + "; ".join(bits)
+        st.info(("**Weather along the route (forecast):** " if trip["when"].date() >= date.today() else "**Weather along the route on that day:** ") + "; ".join(bits)
                 + ((f". Temperature about {min(temps):.0f} °C." if round(min(temps)) == round(max(temps))
                     else f". Temperatures {min(temps):.0f} to {max(temps):.0f} °C.") if temps else "."),
                 icon=":material/partly_cloudy_day:")
     else:
-        st.warning("No weather forecast could be used for this trip, so **fine weather and a dry road** were assumed. Forecasts "
-                   "cover today and the next 15 days, and need an internet connection. You can choose the weather in the form instead.",
-                   icon=":material/cloud_off:")
+        why = {"too far ahead": f"weather forecasts only go {J.FORECAST_DAYS_AHEAD} days ahead",
+               "too long ago": f"weather is only kept for the last {J.WEATHER_DAYS_BACK} days",
+               "ok": "the weather service didn't respond (check the internet connection and try again)"}[
+            J.weather_date_status(trip["when"].date(), date.today())]
+        st.warning(f"No weather could be found for this trip because {why}, so **fine weather and a dry road** were assumed. "
+                   "You can choose the weather in the form instead.", icon=":material/cloud_off:")
 if user:
     if st.button("Save this journey", icon=":material/bookmark_add:"):
         worst = max(secs, key=lambda s: s["severity"]["fatal_x_avg"])
