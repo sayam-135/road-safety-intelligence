@@ -286,7 +286,8 @@ if trip.get("auto"):
         temps = [s["forecast_weather"]["temp_c"] for s in secs if "forecast_weather" in s]
         st.info(("**Weather along the route (forecast):** " if trip["when"].date() >= date.today() else "**Weather along the route on that day:** ") + "; ".join(bits)
                 + ((f". Temperature about {min(temps):.0f} °C." if round(min(temps)) == round(max(temps))
-                    else f". Temperatures {min(temps):.0f} to {max(temps):.0f} °C.") if temps else "."),
+                    else f". Temperatures {min(temps):.0f} to {max(temps):.0f} °C.") if temps else ".")
+                + " Weather data by [Open-Meteo.com](https://open-meteo.com/).",     # credit required by its CC BY 4.0 licence
                 icon=":material/partly_cloudy_day:")
     else:
         why = {"too far ahead": f"weather forecasts only go {J.FORECAST_DAYS_AHEAD} days ahead",
@@ -456,7 +457,7 @@ for part in stretches:
     pdf_rows.append((times_, part["key"][0], TRAFFIC_WORDS[part["key"][1]][0], part["key"][2]))
 pdf = report.journey_report(
     dict(start=trip["start"], end=trip["end"], leaving=f"{when:%A %d %B %Y}, {when:%H:%M}", day_type=day_note,
-         vehicle=trip["vehicle"], weather="Forecast along the route" if trip["weather"] == AUTO else trip["weather"],
+         vehicle=trip["vehicle"], weather="Forecast along the route (weather data by Open-Meteo.com)" if trip["weather"] == AUTO else trip["weather"],
          surface="from the forecast" if trip["surface"] == AUTO else trip["surface"],
          distance=f"{route['distance_km']:.0f} km", duration=duration, summary=summary),
     pdf_rows,
