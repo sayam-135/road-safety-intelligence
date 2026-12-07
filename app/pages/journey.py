@@ -1,7 +1,7 @@
 # ===== pages/journey.py: THE JOURNEY RISK PAGE =====
 # Places (Nominatim/Photon) -> route (OSRM) -> sections -> forecast model (how many crashes) +
 # severity model and SHAP (how serious) -> Folium map, summary, PDF report.
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 
 import folium
 import joblib
@@ -114,6 +114,12 @@ with st.form("journey"):
                                 "(for trips up to 15 days ahead; for a recent past trip it uses the weather on that day). Or choose one weather for the whole trip.")
     surface = c2.selectbox("Road surface", [AUTO] + list(OPT["road_surface_conditions"]), key="j_surface",
                            help="Automatic works out wet, icy or snowy roads from the forecast rain, snow and temperature.")
+    # Say up front which dates the automatic weather covers, so nobody is surprised by the 'no weather' message
+    first_ok = date.today() - timedelta(days=J.WEATHER_DAYS_BACK)
+    last_ok = date.today() + timedelta(days=J.FORECAST_DAYS_AHEAD)
+    st.caption(f":material/info: **Automatic weather** works for trips from **{first_ok:%d %B %Y}** to **{last_ok:%d %B %Y}** "
+               f"(weather forecasts only reach {J.FORECAST_DAYS_AHEAD} days ahead). For other dates, choose the weather and "
+               "road surface yourself, otherwise fine weather and a dry road are assumed.")
     submitted = st.form_submit_button("Check journey", type="primary")
 
 # WHEN 'Check journey' IS PRESSED: find places, get the route, split it, forecast each section,
