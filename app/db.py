@@ -8,6 +8,7 @@ from datetime import datetime
 import hashlib
 import json
 import os
+import secrets
 import sqlite3
 
 from core import ROOT
@@ -24,9 +25,14 @@ def connect():
     return con
 
 
-# Create the four tables if they don't exist yet, and add two demo accounts the first time
-def init_db():
-    """Create the tables if they don't exist, and add two demo accounts the first time."""
+# Create the tables if they don't exist yet, and set up the two demo accounts.
+# Their passwords come from private settings (Streamlit secrets or environment variables), never from the code.
+def init_db(admin_password=None, demo_password=None):
+    """Create the tables if they don't exist and set up the demo accounts.
+
+    admin_password / demo_password: from the host's private settings. If one is given, that account's password is
+    set to it (so changing the setting changes the password). If none is given, the account gets a random password
+    nobody knows, so a copy of the code never comes with a working login."""
     with connect() as con:
         con.executescript("""
         CREATE TABLE IF NOT EXISTS users (
@@ -85,9 +91,16 @@ def init_db():
             updated_at TEXT NOT NULL
         );
         """)
-        if con.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
-            create_user("admin", "Site administrator", "Admin@2026", role="admin", con=con)
-            create_user("demo", "Demo user", "Demo@2026", con=con, home_town="London")
+        admin_password = admin_password or os.environ.get("ADMIN_PASSWORD")
+        demo_password = demo_password or os.environ.get("DEMO_PASSWORD")
+        for username, name, password, role, town in (("admin", "Site administrator", admin_password, "admin", None),
+                                                     ("demo", "Demo user", demo_password, "user", "London")):
+            exists = con.execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone()
+            if not exists:
+                create_user(username, name, password or secrets.token_urlsafe(16), role=role, con=con, home_town=town)
+            elif password:                                   # keep the account's password in line with the setting
+                digest, salt = hash_password(password)
+                con.execute("UPDATE users SET password_hash = ?, salt = ? WHERE id = ?", (digest, salt, exists["id"]))
 
 
 # Current date and time as text (stored with each row)

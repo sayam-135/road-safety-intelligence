@@ -24,7 +24,13 @@ st.markdown("""
 @st.cache_resource
 # Create the database tables once per server start (cached so it doesn't run on every click)
 def setup_database():
-    db.init_db()          # creates the tables and the demo accounts the first time
+    # Demo passwords are kept in the host's private Secrets settings (or .streamlit/secrets.toml on a laptop)
+    def secret(name):
+        try:
+            return st.secrets.get(name)
+        except Exception:                 # no secrets file: the demo accounts get random passwords
+            return None
+    db.init_db(admin_password=secret("ADMIN_PASSWORD"), demo_password=secret("DEMO_PASSWORD"))
     return True
 
 
@@ -74,6 +80,9 @@ with st.sidebar:
             st.rerun()
     else:
         st.caption("Browsing as a guest. Log in to save journeys and get alerts.")
+    st.caption("© 2026 Sayam Uddin · University of Greenwich final year project · "
+               "[MIT licence](https://github.com/sayam-135/road-safety-intelligence/blob/main/LICENSE) · "
+               "[Source code and help](https://github.com/sayam-135/road-safety-intelligence)")
 
 # Show the page the user picked from the menu
 st.navigation(pages).run()

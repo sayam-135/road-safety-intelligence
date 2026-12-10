@@ -3,16 +3,17 @@ import sqlite3
 from datetime import date, timedelta
 
 import pytest
+from conftest import ADMIN_PW, DEMO_PW
 
 
 def test_demo_accounts_are_created(temp_db):
-    assert temp_db.check_login("admin", "Admin@2026")["role"] == "admin"
-    assert temp_db.check_login("demo", "Demo@2026")["role"] == "user"
+    assert temp_db.check_login("admin", ADMIN_PW)["role"] == "admin"
+    assert temp_db.check_login("demo", DEMO_PW)["role"] == "user"
 
 
 def test_login_fails_with_wrong_password(temp_db):
     assert temp_db.check_login("demo", "wrong-password") is None
-    assert temp_db.check_login("nobody", "Demo@2026") is None
+    assert temp_db.check_login("nobody", DEMO_PW) is None
 
 
 def test_password_is_never_stored(temp_db):
@@ -47,8 +48,8 @@ def journey(days_ahead, change=0.10):
 
 
 def test_users_only_see_and_delete_their_own_journeys(temp_db):
-    demo = temp_db.check_login("demo", "Demo@2026")["id"]
-    admin = temp_db.check_login("admin", "Admin@2026")["id"]
+    demo = temp_db.check_login("demo", DEMO_PW)["id"]
+    admin = temp_db.check_login("admin", ADMIN_PW)["id"]
     temp_db.save_journey(demo, journey(3))
     jid = temp_db.list_journeys(demo)[0]["id"]
     assert temp_db.list_journeys(admin) == []
@@ -59,7 +60,7 @@ def test_users_only_see_and_delete_their_own_journeys(temp_db):
 
 
 def test_alert_only_for_busy_journeys_in_the_next_week_and_only_once(temp_db):
-    demo = temp_db.check_login("demo", "Demo@2026")["id"]
+    demo = temp_db.check_login("demo", DEMO_PW)["id"]
     temp_db.save_journey(demo, journey(3, change=0.10))        # busier than usual, in 3 days: alert
     temp_db.save_journey(demo, journey(3, change=-0.10))       # quieter than usual: no alert
     temp_db.save_journey(demo, journey(30, change=0.10))       # a month away: no alert yet
@@ -81,7 +82,7 @@ def test_deleting_a_user_deletes_their_saved_items(temp_db):
 
 # ---------- hazard reports ----------
 def _reporter(temp_db):
-    return temp_db.check_login("demo", "Demo@2026")["id"], temp_db.check_login("admin", "Admin@2026")["id"]
+    return temp_db.check_login("demo", DEMO_PW)["id"], temp_db.check_login("admin", ADMIN_PW)["id"]
 
 
 def test_new_hazard_waits_for_review(temp_db):
@@ -127,3 +128,14 @@ def test_deleting_a_user_deletes_their_hazard_reports(temp_db):
     temp_db.create_hazard(kim, "Other", "Broken barrier on the bend", "Hull")
     temp_db.delete_user(kim)
     assert temp_db.list_hazards() == []
+
+
+
+def test_demo_passwords_come_from_settings_not_the_code(tmp_path, monkeypatch):
+    import db
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "secret.db")
+    monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
+    db.init_db()                                             # no setting: nobody can log in as admin
+    assert db.check_login("admin", "Admin@2026") is None
+    db.init_db(admin_password="NewSecret9")                  # setting the password later updates the account
+    assert db.check_login("admin", "NewSecret9")["role"] == "admin"

@@ -13,3 +13,6 @@ app.db
 
 # Test cache
 .pytest_cache/
+
+# Private passwords (demo and admin accounts) - never upload
+.streamlit/secrets.toml

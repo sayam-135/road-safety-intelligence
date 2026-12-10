@@ -2,6 +2,12 @@
 
 Final year project (COMP1682, University of Greenwich): **An Explainable Machine Learning Framework for UK Road Accident Severity Analysis and Risk Assessment**.
 
+- **Author:** Sayam Uddin
+- **Version:** 1.0 (December 2026)
+- **Live site:** https://uk-road-safety.streamlit.app/
+- **Licence:** MIT (see `LICENSE`). Copyright (c) 2026 Sayam Uddin.
+- **Help:** report a problem or ask a question through the Issues tab of this GitHub repository.
+
 A website that analyses police-reported road collisions in Great Britain (DfT STATS19, 2021–2025), predicts how severe a collision would likely be in a given situation, explains each prediction, and forecasts collision risk along a real journey.
 
 ## Pages
@@ -43,7 +49,17 @@ pip install -r requirements.txt
 streamlit run app/app.py
 ```
 
-Demo accounts: `demo` / `Demo@2026` (user) and `admin` / `Admin@2026` (admin).
+The demo user and administrator passwords are not stored in the code. To set them, create the file
+`.streamlit/secrets.toml` (it is ignored by Git) containing:
+
+```
+ADMIN_PASSWORD = "choose-a-password"
+DEMO_PASSWORD = "choose-another-password"
+```
+
+On Streamlit Community Cloud, put the same two lines in the app's **Settings → Secrets**. Without them, the two demo
+accounts get random passwords and nobody can log in to them. Login details for the live site are available from the
+author on request.
 
 ## Tests
 
@@ -53,7 +69,7 @@ python -m pytest -v
 
 ## Limitations
 
-Patterns in past police-reported collisions, not a prediction that anyone will crash. Great Britain only. Journey Risk assumes speed limits from the road type and uses no live traffic or weather.
+Patterns in past police-reported collisions, not a prediction that anyone will crash. Great Britain only. Journey Risk assumes speed limits from the road type and uses no live traffic. Its automatic weather comes from the Open-Meteo forecast (weather data by [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0) and covers trips from 60 days ago to 15 days ahead; outside that range fine weather and a dry road are assumed unless the user chooses the weather.
 
 ## Data
 

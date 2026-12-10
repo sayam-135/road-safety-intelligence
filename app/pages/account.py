@@ -21,7 +21,7 @@ if not user:
                     auth.login(found)
                     st.rerun()
                 st.error("Username or password is wrong.")
-        st.caption("Demo accounts for testing: **demo** / Demo@2026 (user) and **admin** / Admin@2026 (administrator).")
+        st.caption("New here? Create an account on the Register tab.")
     with reg_tab:
         with st.form("register"):
             name = st.text_input("Your name")

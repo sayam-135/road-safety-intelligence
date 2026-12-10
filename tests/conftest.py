@@ -9,6 +9,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))   # so the 
 import core  # noqa: E402
 import db  # noqa: E402
 
+# Passwords used only inside the temporary test database
+ADMIN_PW, DEMO_PW = "TestAdmin1", "TestDemo1"
+
 
 @pytest.fixture(scope="session")
 def bundle():
@@ -34,5 +37,5 @@ def scenario():
 def temp_db(tmp_path, monkeypatch):
     """A fresh, empty database in a temporary folder, so tests never touch the real app.db."""
     monkeypatch.setattr(db, "DB_PATH", tmp_path / "test.db")
-    db.init_db()
+    db.init_db(admin_password=ADMIN_PW, demo_password=DEMO_PW)
     return db
