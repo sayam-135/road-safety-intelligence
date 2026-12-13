@@ -17,6 +17,8 @@ st.markdown("""
 [data-testid="stSidebar"] {background-color: #1d4f9c;}
 [data-testid="stSidebar"] * {color: #ffffff;}
 [data-testid="stSidebarNav"] a[aria-current="page"] {background-color: #00703c; border-radius: 8px;}
+[data-testid="stSidebar"] button, [data-testid="stSidebar"] button * {color: #1d4f9c !important;}
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] a {color: #ffffff !important; text-decoration: underline;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -45,10 +47,18 @@ if user and not st.session_state.get("alerts_checked"):
     db.create_alerts_for_upcoming(user["id"], date.today())
     st.session_state["alerts_checked"] = True
 
+# Landing page: a visitor who is not logged in starts on Log in / Register and can choose
+# 'Continue as guest' there. Until they do, no other page and no menu is shown.
+if not user and not st.session_state.get("guest"):
+    st.navigation([st.Page("pages/account.py", title="Log in / Register", icon=":material/person:", default=True)],
+                  position="hidden").run()
+    st.stop()
+
 # The menu: every page anyone can use, grouped under 'Explore' and 'Your account'
+dashboard = st.Page("pages/dashboard.py", title="Dashboard", icon=":material/dashboard:", default=True)
 pages = {
     "Explore": [
-        st.Page("pages/dashboard.py", title="Dashboard", icon=":material/dashboard:", default=True),
+        dashboard,
         st.Page("pages/journey.py", title="Journey Risk", icon=":material/route:"),
         st.Page("pages/accident_map.py", title="Accident Map", icon=":material/map:"),
         st.Page("pages/scenario_lab.py", title="Scenario Lab", icon=":material/science:"),
@@ -84,5 +94,9 @@ with st.sidebar:
                "[MIT licence](https://github.com/sayam-135/road-safety-intelligence/blob/main/LICENSE) · "
                "[Source code and help](https://github.com/sayam-135/road-safety-intelligence)")
 
-# Show the page the user picked from the menu
-st.navigation(pages).run()
+# Show the page the user picked from the menu (straight after 'Continue as guest' or logging in on the
+# landing page, go to the Dashboard)
+current = st.navigation(pages)
+if st.session_state.pop("go_home", False):
+    st.switch_page(dashboard)
+current.run()

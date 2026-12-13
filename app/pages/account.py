@@ -19,6 +19,7 @@ if not user:
                 found = db.check_login(username, password)
                 if found:
                     auth.login(found)
+                    st.session_state["go_home"] = not st.session_state.get("guest")   # from the landing page
                     st.rerun()
                 st.error("Username or password is wrong.")
         st.caption("New here? Create an account on the Register tab.")
@@ -48,8 +49,18 @@ if not user:
                 else:
                     db.create_user(username, name, password, email=email or None)
                     auth.login(db.check_login(username, password))
+                    st.session_state["go_home"] = not st.session_state.get("guest")   # from the landing page
                     st.success("Account created.")
                     st.rerun()
+    # First visit: let people look around without an account
+    if not st.session_state.get("guest"):
+        st.divider()
+        st.write("Just want to look around? Every page works without an account; you only need one to save "
+                 "journeys and scenarios, get alerts and report road hazards.")
+        if st.button("Continue as guest", icon=":material/arrow_forward:"):
+            st.session_state["guest"] = True
+            st.session_state["go_home"] = True
+            st.rerun()
     st.stop()
 
 # Logged in: profile details on the left, change password on the right, and log out
